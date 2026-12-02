@@ -8,9 +8,12 @@ import {noopLog} from './log.js';
 import {admit, configure} from './registry.js';
 import {MetaStore} from './store.js';
 import {upgradeHandler} from './ws/http.js';
+import {registerInstallRoutes} from './install/routes.js';
+import {BinaryStore} from './install/store.js';
+import {fileURLToPath} from 'node:url';
 import {RateGate} from './ws/rate.js';
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 
 const plugin: ModulePlugin = host => {
 	const log = (host.log ?? noopLog).child('doer');
@@ -24,8 +27,10 @@ const plugin: ModulePlugin = host => {
 			void handshake(ws, accounts, gate, log).then(auth => (auth ? admit(auth, ws) : undefined));
 		}),
 	});
+	const binaries = new BinaryStore(host.dataDir);
+	registerInstallRoutes(binaries, log);
 	log.debug('plugin loaded');
-	return [createDoerCommand({accounts, log})];
+	return [createDoerCommand({accounts, log, binaries, moduleDir: fileURLToPath(new URL('..', import.meta.url))})];
 };
 
 export default plugin;

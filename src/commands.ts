@@ -1,15 +1,21 @@
+import {readFileSync} from 'node:fs';
+import path from 'node:path';
 import type {Command, CommandContext, Logger, StyledBlock} from '../../../src/api.js';
 import type {Accounts} from './accounts.js';
 import {commandError, line, printStyled, sanitizeBlock, sanitizeText, span, table} from './deps/core.js';
 import {doerBash, doerList, doerRead, doerStatus, doerWrite} from './ops.js';
 import {fingerprint} from './protocol/fingerprint.js';
 import {liveSessions, runtimeOf} from './registry.js';
-import {webStatus} from './deps/web.js';
+import {webBaseUrl, webStatus} from './deps/web.js';
+import {buildNative} from './install/build.js';
+import {fetchRelease, type Fetcher} from './install/fetch.js';
+import {installCommand, installScript, normalizeBase, sha256} from './install/script.js';
+import type {BinaryStore} from './install/store.js';
 import {DoerError, type CallEvent} from './session.js';
 import {parseTarget} from './target.js';
 import {OutputTail} from './output.js';
 
-export type DoerCommandDeps = {accounts: Accounts; log: Logger};
+export type DoerCommandDeps = {accounts: Accounts; log: Logger; binaries?: BinaryStore; moduleDir?: string; fetcher?: Fetcher; build?: typeof buildNative};
 
 const READ_LINES = 2000;
 const READ_BYTES = 256 * 1024;
@@ -90,6 +96,13 @@ const WRITE_USAGE = 'doer write <target> [--create|--replace] <text…>';
 const BASH_USAGE = 'doer bash <target> [--timeout <s>] [--autorun] <command…>';
 const TARGET_ARG = {name: 'target', description: 'doer:folder[/path]: a doer account, a folder allowed on that machine, a path inside it (bash: doer:folder)'};
 
+function hostVersion(moduleDir: string | undefined): string {
+	if (!moduleDir) throw commandError('usage', 'Name the version: doer binaries fetch <x.y.z>');
+	const m = /^version\s*=\s*"([^"]+)"/m.exec(readFileSync(path.join(moduleDir, 'host', 'Cargo.toml'), 'utf8'));
+	if (!m) throw commandError('usage', 'Name the version: doer binaries fetch <x.y.z>');
+	return m[1] as string;
+}
+
 export function createDoerCommand(deps: DoerCommandDeps): Command {
 	let autostarted = false;
 	return {
@@ -123,6 +136,23 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 				options: [
 					{name: '--timeout', value: '<s>', description: 'Seconds, 1 to 1800 (default 120)'},
 					{name: '--autorun', description: 'Let the command change autorun files; the machine asks first'},
+				],
+			},
+			{
+				name: 'install',
+				usage: 'doer install [--url <address>]',
+				description: 'Print the one line that installs yena-doer on a machine (it picks the build for that system)',
+				agent: 'safe',
+				options: [{name: '--url', value: '<address>', description: "yena's address as that machine reaches it (default: this machine's, http://127.0.0.1)"}],
+			},
+			{
+				name: 'binaries',
+				usage: 'doer binaries [fetch [<version>] | build]',
+				description: 'The yena-doer programs yena hands out; fetch them from a release or build this machine\'s',
+				agent: 'confirm',
+				args: [
+					{name: 'action', description: 'fetch: download a release from GitHub (checked against its SHA256SUMS); build: cargo build for this Linux'},
+					{name: 'version', description: 'The release, x.y.z (default: the version of modules/doer/host)'},
 				],
 			},
 			{name: 'rotate-key', usage: 'doer rotate-key', description: "Make a new server key; every doer pairs again (only you can run it)", agent: 'deny'},
@@ -208,6 +238,46 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 						const end = r.signal ? `signal ${clip(r.signal, 20)}` : `exit ${r.exit}`;
 						printStyled(ctx, [line(span(`${end} · ${(r.ms / 1000).toFixed(1)} s${notes.length ? ` · ${notes.join(' · ')}` : ''}`, {tone: r.exit === 0 ? 'muted' : 'warn'}))]);
 						if (r.exit !== 0 || r.signal || r.timedOut) throw commandError('failed', `The command ended with ${end}${r.timedOut ? ' (timed out)' : ''}`);
+						return;
+					}
+					case 'install': {
+						if (!deps.binaries) throw commandError('failed', 'the doer module is not set up for installs');
+						if (rest.length !== 0 && !(rest.length === 2 && rest[0] === '--url')) throw commandError('usage', 'Usage: doer install [--url <address>]');
+						let base: string;
+						try {
+							base = normalizeBase(rest[1] ?? webBaseUrl());
+						} catch (e) {
+							throw commandError('invalid', (e as Error).message);
+						}
+						const list = deps.binaries.list();
+						if (list.length === 0) throw commandError('failed', 'yena has no yena-doer programs to hand out yet: doer binaries fetch (from a release) or doer binaries build (this Linux)');
+						ctx.print(`On the machine, as your own user (systems: ${list.map(b => b.target).join(', ')}):`);
+						ctx.print(installCommand(base, sha256(installScript(base, list))));
+						printStyled(ctx, [line(span('The line checks the installer against this hash, and the installer checks the program; a changed download installs nothing. Then: yena-doer pair, account add <name> --kind doer, account secret <name> code.', {tone: 'muted'}))]);
+						return;
+					}
+					case 'binaries': {
+						const store = deps.binaries;
+						if (!store) throw commandError('failed', 'the doer module is not set up for installs');
+						const [action, version, ...extra] = rest;
+						if (extra.length > 0) throw commandError('usage', 'Usage: doer binaries [fetch [<version>] | build]');
+						if (action === 'fetch') {
+							const v = version ?? hostVersion(deps.moduleDir);
+							const added = await fetchRelease(store, v, ...(deps.fetcher ? [deps.fetcher] : []));
+							ctx.print(`Fetched yena-doer ${v}: ${added.map(b => b.target).join(', ')}`);
+							return;
+						}
+						if (action === 'build') {
+							if (version !== undefined || !deps.moduleDir) throw commandError('usage', 'Usage: doer binaries build');
+							ctx.print('Building yena-doer with cargo (a few minutes the first time)…');
+							const b = await (deps.build ?? buildNative)(store, deps.moduleDir, ctx.signal);
+							ctx.print(`Built yena-doer ${b.version} for ${b.target} (${(b.size / 1024 / 1024).toFixed(1)} MiB)`);
+							return;
+						}
+						if (action !== undefined) throw commandError('usage', 'Usage: doer binaries [fetch [<version>] | build]');
+						const list = store.list();
+						if (list.length === 0) return ctx.print('No yena-doer programs yet: doer binaries fetch (a release) or doer binaries build (this Linux)');
+						printStyled(ctx, [table(list.map(b => [b.target, b.version, b.source, `${(b.size / 1024 / 1024).toFixed(1)} MiB`, b.sha256.slice(0, 16)]), {head: ['System', 'Version', 'From', 'Size', 'SHA-256'], flex: 0})]);
 						return;
 					}
 					case 'rotate-key': {

@@ -17,6 +17,11 @@ This module is the yena side: the endpoint `ws://<host>/doer` on the web module'
 - `doer rotate-key` (deny; refused for an assistant): a new server key; every doer pairs again.
 - A target is `doer:folder[/path]`. `waiting` events print `Waiting for approval on <doer>…` while the machine asks its person.
 
+## Installing yena-doer on a machine
+- `doer install [--url <address>]` (safe) prints one line for the machine: it downloads `/doer/install.sh` from yena, checks its SHA-256 against the hash printed in yena's console (trust the console, not the network), and runs it. The installer picks the build from `uname -s`/`uname -m` (macOS or Linux, arm64 or x86_64), downloads `/doer/bin/<target>`, checks the SHA-256 it carries, and installs `~/.local/bin/yena-doer` (`YENA_DOER_DIR` to change it); it refuses root and prints the pairing command. A changed download installs nothing.
+- `doer binaries` (confirm) lists what yena hands out; `doer binaries fetch [<x.y.z>]` downloads a GitHub release (each file checked against the release's `SHA256SUMS` and its ELF or Mach-O header); `doer binaries build` builds this machine's Linux target with cargo, static (`+crt-static` with an explicit `--target`, so it runs on any Linux of that architecture). Files live in `<data>/bin` (0600) with their hashes in `bin.json`; a file changed on disk is not served.
+- `/doer/install.sh` and `/doer/bin/<target>` are public GET routes (web `public`), since `curl` has no browser sign-in and the files are public anyway; integrity comes from the hashes. Limits against floods (429 with `Retry-After`): per IP 30 installers and 6 programs in 10 minutes, and for everyone 60 programs and 1 GiB per hour (on a Mac, Docker shows every client as one gateway address, so the global caps are the ones that bite).
+
 ## API for other modules (`src/public.ts`)
 `parseTarget`, `doerList`, `doerRead`, `doerWrite`, `doerBash` (with `onEvent`, `signal`), `doerStatus`, `DoerError {code}`. They work in the process that runs the server (the yena app); elsewhere they throw `not-running`.
 

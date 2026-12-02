@@ -1,2 +1,2 @@
-export {registerUpgrade, webStatus} from '../../../web/src/public.js';
-export type {WebUpgradeRequest, WebStatus} from '../../../web/src/public.js';
+export {registerRoute, registerUpgrade, webBaseUrl, webStatus} from '../../../web/src/public.js';
+export type {WebRequest, WebResponse, WebUpgradeRequest, WebStatus} from '../../../web/src/public.js';

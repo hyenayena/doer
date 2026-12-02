@@ -79,7 +79,7 @@ test('the doer command: policies per subcommand, rotate-key refused for an assis
 	const cmd = createDoerCommand({accounts: accountsWith(fakeCredentials()), log: noopLog});
 	assert.deepEqual(
 		cmd.subcommands!.map(s => [s.name, s.agent]),
-		[['status', 'safe'], ['list', 'safe'], ['read', 'safe'], ['write', 'confirm'], ['bash', 'confirm'], ['rotate-key', 'deny']],
+		[['status', 'safe'], ['list', 'safe'], ['read', 'safe'], ['write', 'confirm'], ['bash', 'confirm'], ['install', 'safe'], ['binaries', 'confirm'], ['rotate-key', 'deny']],
 	);
 	const printed: string[] = [];
 	const ctx = {print: (t: string) => void printed.push(t), headless: true} as unknown as CommandContext;
