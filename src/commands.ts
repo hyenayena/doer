@@ -147,7 +147,7 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 			},
 			{
 				name: 'binaries',
-				usage: 'doer binaries [fetch [<version>] | build]',
+				usage: 'doer binaries [<action>] [<version>]',
 				description: 'The yena-doer programs yena hands out; fetch them from a release or build this machine\'s',
 				agent: 'confirm',
 				args: [
