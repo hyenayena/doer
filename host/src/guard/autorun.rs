@@ -64,3 +64,195 @@ pub fn is_autorun(rel: &str) -> bool {
 		|| name.ends_with(".mk")
 		|| (name.starts_with("docker-compose") && (name.ends_with(".yml") || name.ends_with(".yaml")))
 }
+
+use crate::rules::{verdict, Level};
+use crate::sandbox::secrets::{is_secret_name, is_write_protected};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+const DEPTH: usize = 8;
+const ENTRIES: usize = 20_000;
+const COPY_MAX: u64 = 1024 * 1024;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Seen {
+	size: u64,
+	mtime: u128,
+	sha: [u8; 32],
+	dir: bool,
+}
+
+/// What a bounded walk of a folder found: autorun files (with copies for a revert) and the paths bash must not touch.
+pub struct Snapshot {
+	root: PathBuf,
+	store: PathBuf,
+	files: BTreeMap<String, Seen>,
+	pub masks: Vec<PathBuf>,
+	pub write_denies: Vec<PathBuf>,
+	pub autorun_paths: Vec<PathBuf>,
+	pub truncated: bool,
+}
+
+fn seen(p: &Path) -> Option<Seen> {
+	let m = fs::symlink_metadata(p).ok()?;
+	let mtime = m
+		.modified()
+		.ok()
+		.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+		.map(|d| d.as_nanos())
+		.unwrap_or(0);
+	let sha = if m.is_file() {
+		Sha256::digest(fs::read(p).ok()?).into()
+	} else {
+		[0; 32]
+	};
+	Some(Seen {
+		size: m.len(),
+		mtime,
+		sha,
+		dir: m.is_dir(),
+	})
+}
+
+fn walk(root: &Path, mut visit: impl FnMut(&str, &Path, &fs::Metadata) -> bool) -> bool {
+	let mut stack: Vec<(PathBuf, String, usize)> = vec![(root.to_path_buf(), String::new(), 0)];
+	let mut count = 0;
+	while let Some((dir, rel, depth)) = stack.pop() {
+		let Ok(rd) = fs::read_dir(&dir) else { continue };
+		for e in rd.filter_map(Result::ok) {
+			count += 1;
+			if count > ENTRIES {
+				return true;
+			}
+			let name = e.file_name().to_string_lossy().into_owned();
+			let r = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
+			let Ok(m) = e.path().symlink_metadata() else { continue };
+			let descend = visit(&r, &e.path(), &m);
+			let skip = name == "node_modules" || r == ".git/objects";
+			if descend && m.is_dir() && !skip && depth + 1 < DEPTH {
+				stack.push((e.path(), r, depth + 1));
+			}
+		}
+	}
+	false
+}
+
+impl Snapshot {
+	/// `store` is a private dir outside every sandbox-writable path; copies of autorun files up to 1 MiB go there.
+	pub fn take(root: &Path, store: &Path) -> Snapshot {
+		let mut s = Snapshot {
+			root: root.to_path_buf(),
+			store: store.to_path_buf(),
+			files: BTreeMap::new(),
+			masks: vec![],
+			write_denies: vec![],
+			autorun_paths: vec![],
+			truncated: false,
+		};
+		let _ = crate::fsutil::private_dir(store);
+		let mut copies = 0usize;
+		s.truncated = walk(root, |rel, path, m| {
+			let segs: Vec<&str> = rel.split('/').collect();
+			let name = segs.last().copied().unwrap_or("");
+			if is_secret_name(name) {
+				s.masks.push(path.to_path_buf());
+				return false;
+			}
+			let v = verdict(root, path, m.is_dir());
+			if v.read == Level::Deny {
+				s.masks.push(path.to_path_buf());
+				return false;
+			}
+			if is_write_protected(&segs) || v.write != Level::Free {
+				s.write_denies.push(path.to_path_buf());
+			}
+			if is_autorun(rel) {
+				s.autorun_paths.push(path.to_path_buf());
+				if let Some(e) = seen(path) {
+					if m.is_file() && e.size <= COPY_MAX {
+						let copy = store.join(format!("{copies}"));
+						copies += 1;
+						if fs::copy(path, &copy).is_ok() {
+							s.files.insert(format!("{rel}\0{}", copy.display()), e.clone());
+						}
+					} else {
+						s.files.insert(format!("{rel}\0"), e.clone());
+					}
+				}
+			}
+			true
+		});
+		s
+	}
+
+	fn known(&self) -> BTreeMap<String, (Seen, Option<PathBuf>)> {
+		self.files
+			.iter()
+			.map(|(k, v)| {
+				let (rel, copy) = k.split_once('\0').unwrap_or((k, ""));
+				(
+					rel.to_string(),
+					(v.clone(), if copy.is_empty() { None } else { Some(PathBuf::from(copy)) }),
+				)
+			})
+			.collect()
+	}
+
+	/// Autorun paths that are new, changed or gone since the snapshot (relative, sorted).
+	pub fn compare(&self) -> Vec<String> {
+		let before = self.known();
+		let mut changed = vec![];
+		walk(&self.root, |rel, path, _m| {
+			if is_autorun(rel) {
+				match (before.get(rel), seen(path)) {
+					(Some((b, _)), Some(now)) if b.dir && now.dir => {}
+					(Some((b, _)), Some(now)) if *b == now => {}
+					_ => changed.push(rel.to_string()),
+				}
+			}
+			true
+		});
+		for rel in before.keys() {
+			if !self.root.join(rel).exists() && !changed.contains(rel) {
+				changed.push(rel.clone());
+			}
+		}
+		changed.sort();
+		changed
+	}
+
+	/// Puts autorun files back: copies restored, new files and folders removed. False when something could not be restored.
+	pub fn revert(&self, changed: &[String]) -> bool {
+		let before = self.known();
+		let mut ok = true;
+		let mut sorted: Vec<&String> = changed.iter().collect();
+		sorted.sort_by_key(|r| std::cmp::Reverse(r.len()));
+		for rel in sorted {
+			let path = self.root.join(rel);
+			match before.get(rel.as_str()) {
+				Some((b, Some(copy))) if !b.dir => {
+					ok &= fs::copy(copy, &path).is_ok();
+				}
+				Some((b, None)) if b.dir => {}
+				Some(_) => ok = false,
+				None => {
+					let gone = if path.is_dir() {
+						fs::remove_dir_all(&path)
+					} else {
+						fs::remove_file(&path)
+					};
+					ok &= gone.is_ok() || !path.exists();
+				}
+			}
+		}
+		ok
+	}
+}
+
+impl Drop for Snapshot {
+	fn drop(&mut self) {
+		let _ = fs::remove_dir_all(&self.store);
+	}
+}

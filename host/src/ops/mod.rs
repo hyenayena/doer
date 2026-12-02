@@ -1,5 +1,6 @@
 //! One call from yena: argument checks, the op, then exactly one result or error.
 
+pub mod bash;
 pub mod fs;
 pub mod status;
 
@@ -95,7 +96,7 @@ pub fn run(ctx: &Ctx, call: Call) {
 		"list" => fs::list(ctx, &call),
 		"read" => fs::read(ctx, &call),
 		"write" => fs::write(ctx, &call),
-		"bash" => bash(ctx, &call),
+		"bash" => bash::bash(ctx, &call),
 		_ => err(ErrorCode::UnknownOp, "unknown op"),
 	};
 	let result = if call.cancelled() {
@@ -136,11 +137,4 @@ pub fn run(ctx: &Ctx, call: Call) {
 		},
 	};
 	call.out.send(msg);
-}
-
-fn bash(ctx: &Ctx, _call: &Call) -> OpResult {
-	match &ctx.sandbox {
-		Sandbox::Unavailable(why) => err(ErrorCode::Unavailable, why),
-		_ => err(ErrorCode::Unavailable, "bash is not built into this doer yet"),
-	}
 }

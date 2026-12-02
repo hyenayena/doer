@@ -209,3 +209,49 @@ fn three_refusals_in_a_row_end_with_exit_code_3() {
 	assert_eq!(reconnect::run(&mut Local, ctx, &key, Some(10)), EXIT_REJECTED);
 	server.join().unwrap();
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn bash_output_with_a_secret_is_blocked_and_never_sent() {
+	let t = TempDir::new("sess-scan");
+	let base = ctx(&t);
+	let ctx = Arc::new(Ctx {
+		store: base.store.clone(),
+		prompter: base.prompter.clone(),
+		audit: base.audit.clone(),
+		sandbox: Sandbox::Seatbelt,
+	});
+	let key = ctx.store.key_or_new().unwrap();
+	let yena = Yena::new();
+	let url = yena.url();
+	let pin = yena.public;
+	let server = std::thread::spawn(move || {
+		let (mut ws, mut tr, _) = accept(&yena, None);
+		assert_eq!(read(&mut ws, &mut tr)["t"], "hello");
+		send(&mut ws, &mut tr, json!({"t": "welcome", "server": "0.1.0"}));
+		let cmd = "printf 'key: sk-ant-'; printf 'api03-Zx8Yw7Vu6Ts5Rq4Po3Nm2\\n'; sleep 5";
+		send(
+			&mut ws,
+			&mut tr,
+			json!({"t": "call", "id": "s1", "op": "bash", "args": {"folder": "w", "command": cmd}}),
+		);
+		let mut seen = vec![];
+		loop {
+			let m = read(&mut ws, &mut tr);
+			seen.push(m.to_string());
+			if m["t"] == "error" || m["t"] == "result" {
+				break (m, seen);
+			}
+		}
+	});
+	let mut ws = yena_doer::ws::connect(&url).unwrap();
+	let handle = std::thread::spawn(move || session::run(&mut ws, ctx, &key, Mode::Connect { pin }));
+	let (last, seen) = server.join().unwrap();
+	assert_eq!(last["code"], "blocked", "{seen:?}");
+	assert!(last["message"].as_str().unwrap().contains("anthropic-key"));
+	assert!(
+		seen.iter().all(|m| !m.contains("Zx8Yw7Vu6")),
+		"the secret never left the machine: {seen:?}"
+	);
+	drop(handle);
+}
