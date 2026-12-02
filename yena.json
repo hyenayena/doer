@@ -1,6 +1,6 @@
 {
 	"name": "doer",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"category": "connector",
 	"skill": "SKILL.md",
 	"description": "Doers on your own machines: list, read, write and sandboxed bash in folders you allow there",
@@ -14,6 +14,10 @@
 		"core": {
 			"source": "core",
 			"version": "^0.23.22"
+		},
+		"web": {
+			"source": "web",
+			"version": "^0.2.0"
 		}
 	}
 }

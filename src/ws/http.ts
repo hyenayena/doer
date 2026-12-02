@@ -1,8 +1,7 @@
 import {createHash} from 'node:crypto';
-import {createServer, type IncomingMessage, type Server} from 'node:http';
 import type {Duplex} from 'node:stream';
 import {DOER_PATH} from '../config.js';
-import {LIMITS} from '../limits.js';
+import type {WebUpgradeRequest} from '../deps/web.js';
 import {normalizeIp, type RateGate} from './rate.js';
 import {WsConnection} from './socket.js';
 
@@ -15,35 +14,34 @@ function refuse(socket: Duplex, status: number, text: string): void {
 
 export type UpgradeOutcome = {ok: true} | {ok: false; status: number};
 
+const header = (req: WebUpgradeRequest, name: string): string | undefined => {
+	const v = req.headers[name];
+	return Array.isArray(v) ? v.join(', ') : v;
+};
+
 /** The checks of an upgrade request, apart from the rate gate. */
-export function checkUpgrade(req: IncomingMessage): UpgradeOutcome {
-	const h = req.headers;
+export function checkUpgrade(req: WebUpgradeRequest): UpgradeOutcome {
 	if (req.method !== 'GET' || req.url !== DOER_PATH) return {ok: false, status: 404};
-	if (h.origin !== undefined) return {ok: false, status: 403};
-	const key = h['sec-websocket-key'];
+	if (header(req, 'origin') !== undefined) return {ok: false, status: 403};
+	const key = header(req, 'sec-websocket-key');
 	const valid =
-		(h.upgrade ?? '').toLowerCase() === 'websocket' &&
-		(h.connection ?? '').toLowerCase().split(',').map(s => s.trim()).includes('upgrade') &&
-		h['sec-websocket-version'] === '13' &&
+		(header(req, 'upgrade') ?? '').toLowerCase() === 'websocket' &&
+		(header(req, 'connection') ?? '').toLowerCase().split(',').map(s => s.trim()).includes('upgrade') &&
+		header(req, 'sec-websocket-version') === '13' &&
 		typeof key === 'string' &&
 		/^[A-Za-z0-9+/]{22}==$/.test(key);
 	return valid ? {ok: true} : {ok: false, status: 400};
 }
 
-export function createDoerServer(gate: RateGate, onSocket: (ws: WsConnection, ip: string) => void): Server {
-	const server = createServer({maxHeaderSize: 8192, headersTimeout: 5000, requestTimeout: 5000}, (_req, res) => {
-		res.writeHead(404, {'Content-Type': 'text/plain', Connection: 'close'});
-		res.end('Not found');
-	});
-	server.maxConnections = LIMITS.sockets;
-	server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+/** The handler the web module calls for an upgrade to /doer: checks, the rate gate, then a WebSocket. */
+export function upgradeHandler(gate: RateGate, onSocket: (ws: WsConnection, ip: string) => void): (req: WebUpgradeRequest, socket: Duplex, head: Buffer) => void {
+	return (req, socket, head) => {
 		const ip = normalizeIp(req.socket.remoteAddress);
 		const check = checkUpgrade(req);
 		if (!check.ok) return refuse(socket, check.status, check.status === 403 ? 'Forbidden' : check.status === 404 ? 'Not Found' : 'Bad Request');
 		if (!gate.admit(ip)) return refuse(socket, 429, 'Too Many Requests');
-		const accept = createHash('sha1').update(`${req.headers['sec-websocket-key']}${GUID}`).digest('base64');
+		const accept = createHash('sha1').update(`${header(req, 'sec-websocket-key')}${GUID}`).digest('base64');
 		socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
 		onSocket(new WsConnection(socket, ip, head), ip);
-	});
-	return server;
+	};
 }

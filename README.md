@@ -1,7 +1,7 @@
 # doer
 
 Doers on your own machines. A doer (`yena-doer`, in `host/`) runs on a Mac, laptop or Linux box, connects out to yena, and lets yena list, read and write files and run sandboxed commands in folders you allowed on that machine. Doers never talk to each other; yena is the hub.
-This module is the yena side: the endpoint `ws://<host>/doer` (port 80, Noise-encrypted), the sessions, and the `doer` command. The protocol both sides follow is `protocol/README.md`; the program on the machine is described in `host/README.md`.
+This module is the yena side: the endpoint `ws://<host>/doer` on the web module's server (port 80, Noise-encrypted; it is not behind the page sign-in), the sessions, and the `doer` command. The protocol both sides follow is `protocol/README.md`; the program on the machine is described in `host/README.md`.
 
 ## Pairing (only you, never an assistant)
 1. On the machine: `yena-doer pair ws://<yena-host>` (or `wss://…` behind a TLS proxy). It prints a `YD1-…` code, valid 10 minutes, single use.
@@ -21,12 +21,12 @@ This module is the yena side: the endpoint `ws://<host>/doer` (port 80, Noise-en
 `parseTarget`, `doerList`, `doerRead`, `doerWrite`, `doerBash` (with `onEvent`, `signal`), `doerStatus`, `DoerError {code}`. They work in the process that runs the server (the yena app); elsewhere they throw `not-running`.
 
 ## Data and settings
-- `YENA_DOER_PORT` (default 80) inside the container; `compose.yaml` publishes it on `${YENA_DOER_BIND:-0.0.0.0}` (every interface, so doers on other machines reach it; `127.0.0.1` keeps it local).
+- The port is the web module's (`YENA_WEB_PORT`, default 80), published on `${YENA_WEB_BIND:-0.0.0.0}` (every interface, so doers on other machines reach it; `127.0.0.1` keeps it local).
 - The account store holds yena's server key (`doer-server`, created on first use) and per doer the `code` while pairing, then the `peer` pin (`{v, pub, host, pairedAt}`). `<data>/doers.json` (0600) holds metadata only: last seen, version, platform, arch, sandbox, folder names and flags.
 - Logs: metadata only (doer names, ops, outcomes, pattern ids); a remote address only for a refused or failed handshake.
 
 ## Limits and hardening
-64 sockets, 16 unauthenticated (4 per IP), 30 upgrades per IP per minute, 5 failed handshakes per IP in 10 minutes block it for 15; plain HTTP gets 404, a request with `Origin` 403, text frames 1003, unmasked or fragmented frames 1002, frames over 65 535 bytes 1009; hello 5 s, handshake 10 s; pings every 30 s, closed after 90 s of silence. 8 calls per doer at once; read and write 4 MiB; bash output 4 MiB.
+16 unauthenticated sockets (4 per IP), 30 upgrades per IP per minute, 5 failed handshakes per IP in 10 minutes block it for 15; plain HTTP gets 404, a request with `Origin` 403, text frames 1003, unmasked or fragmented frames 1002, frames over 65 535 bytes 1009; hello 5 s, handshake 10 s; pings every 30 s, closed after 90 s of silence. 8 calls per doer at once; read and write 4 MiB; bash output 4 MiB.
 Both sides scan every message for secrets (keys and well-known tokens); a hit stops the call (`blocked`). The scanner is best effort; the boundary is the doer's sandbox and path rules.
 
 ## Development

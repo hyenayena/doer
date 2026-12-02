@@ -9,7 +9,8 @@ import {noopLog} from '../src/log.js';
 import {doerBash, doerList, doerRead, doerWrite} from '../src/ops.js';
 import {admit, configure, liveSessions} from '../src/registry.js';
 import {MetaStore} from '../src/store.js';
-import {createDoerServer} from '../src/ws/http.js';
+import {upgradeHandler} from '../src/ws/http.js';
+import {createServer} from 'node:http';
 import {RateGate} from '../src/ws/rate.js';
 import {hello} from './hello-bytes.js';
 import {accountsWith, encodeCode, FakeDoer, fakeCredentials} from './helpers.js';
@@ -18,7 +19,9 @@ const dir = mkdtempSync(path.join(tmpdir(), 'doer-server-'));
 const creds = fakeCredentials();
 const accounts = accountsWith(creds);
 const gate = new RateGate();
-const server = createDoerServer(gate, ws => void handshake(ws, accounts, gate, noopLog).then(a => (a ? admit(a, ws) : undefined)));
+// Stands in for the web module, which routes upgrades to /doer to this handler.
+const server = createServer((_q, r) => r.writeHead(404).end());
+server.on('upgrade', upgradeHandler(gate, ws => void handshake(ws, accounts, gate, noopLog).then(a => (a ? admit(a, ws) : undefined))));
 let base = '';
 
 before(async () => {
@@ -133,8 +136,7 @@ test('an unknown key gets 4001, an unknown pairing id 4004, a disabled account i
 	await assert.rejects(doerList({doer: 'pc', folder: 'web', path: ''}), /disabled/);
 });
 
-test('plain requests, a wrong path and an Origin header are refused', async () => {
-	assert.equal((await fetch(`http://${base}/doer`)).status, 404);
+test('a wrong path, an Origin header and a bad upgrade are refused', async () => {
 	const raw = async (headers: string) =>
 		await new Promise<string>(resolve => {
 			const s = require_net().connect(Number(base.split(':')[1]), '127.0.0.1', () => s.write(`GET ${headers}\r\n\r\n`));

@@ -76,7 +76,7 @@ test('the output tail keeps the last lines and counts what it dropped', () => {
 });
 
 test('the doer command: policies per subcommand, rotate-key refused for an assistant, usage errors', async () => {
-	const cmd = createDoerCommand({control: {start() {}, stop() {}, status: () => ({state: 'stopped'})}, accounts: accountsWith(fakeCredentials()), log: noopLog});
+	const cmd = createDoerCommand({accounts: accountsWith(fakeCredentials()), log: noopLog});
 	assert.deepEqual(
 		cmd.subcommands!.map(s => [s.name, s.agent]),
 		[['status', 'safe'], ['list', 'safe'], ['read', 'safe'], ['write', 'confirm'], ['bash', 'confirm'], ['rotate-key', 'deny']],

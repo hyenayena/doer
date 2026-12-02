@@ -3,13 +3,13 @@ import type {Accounts} from './accounts.js';
 import {commandError, line, printStyled, sanitizeBlock, sanitizeText, span, table} from './deps/core.js';
 import {doerBash, doerList, doerRead, doerStatus, doerWrite} from './ops.js';
 import {fingerprint} from './protocol/fingerprint.js';
-import {liveSessions, runtimeOf, serverStatus} from './registry.js';
-import type {ServerControl} from './server.js';
+import {liveSessions, runtimeOf} from './registry.js';
+import {webStatus} from './deps/web.js';
 import {DoerError, type CallEvent} from './session.js';
 import {parseTarget} from './target.js';
 import {OutputTail} from './output.js';
 
-export type DoerCommandDeps = {control: ServerControl; accounts: Accounts; log: Logger};
+export type DoerCommandDeps = {accounts: Accounts; log: Logger};
 
 const READ_LINES = 2000;
 const READ_BYTES = 256 * 1024;
@@ -35,8 +35,8 @@ function target(word: string | undefined, needPath: boolean, usage: string) {
 function serverLine(ctx: CommandContext, accounts: Accounts): StyledBlock {
 	if (ctx.headless) return line(span('Server   ', {tone: 'muted'}), span('not running in this process; it runs while the yena app is open', {tone: 'muted'}));
 	if (accounts.state === 'not-granted') return line(span('Server   ', {tone: 'muted'}), span('not granted: account grant doer', {tone: 'warn'}));
-	const s = serverStatus();
-	const text = s.state === 'running' ? `listening on port ${s.port}` : s.state === 'busy' ? `port ${s.port} is busy; retrying every 30 s` : s.state === 'failed' ? `failed: ${s.error ?? 'unknown'}` : s.state;
+	const s = webStatus();
+	const text = s.state === 'running' ? `listening at /doer on the web server (port ${s.port})` : s.state === 'busy' ? `the web server's port ${s.port} is busy` : s.state === 'failed' ? `the web server failed: ${s.error ?? 'unknown'}` : `the web server is ${s.state}`;
 	return line(span('Server   ', {tone: 'muted'}), span(text, {tone: s.state === 'running' ? 'ok' : s.state === 'stopped' ? 'muted' : 'warn'}));
 }
 
@@ -92,7 +92,6 @@ const TARGET_ARG = {name: 'target', description: 'doer:folder[/path]: a doer acc
 
 export function createDoerCommand(deps: DoerCommandDeps): Command {
 	let autostarted = false;
-	let exitHooked = false;
 	return {
 		name: 'doer',
 		description: 'Doers on your own machines: list, read, write and run commands in folders you allowed there',
@@ -129,13 +128,6 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 			{name: 'rotate-key', usage: 'doer rotate-key', description: "Make a new server key; every doer pairs again (only you can run it)", agent: 'deny'},
 		],
 		async run(args, ctx) {
-			if (ctx.headless !== true) {
-				deps.control.start();
-				if (!exitHooked) {
-					exitHooked = true;
-					process.once('exit', deps.control.stop);
-				}
-			}
 			const [sub, ...rest] = args;
 			if (sub === undefined) {
 				if (!autostarted) {

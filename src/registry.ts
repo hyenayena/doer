@@ -7,13 +7,10 @@ import {DoerError, DoerSession} from './session.js';
 import type {MetaStore} from './store.js';
 import type {WsConnection} from './ws/socket.js';
 
-export type ServerState = 'stopped' | 'starting' | 'busy' | 'running' | 'failed';
-export type ServerStatus = {state: ServerState; port?: number; error?: string};
 
 type Runtime = {accounts: Accounts; store: MetaStore; log: Logger; version: string; events?: EventBus};
 
 let runtime: Runtime | undefined;
-let server: ServerStatus = {state: 'stopped'};
 const sessions = new Map<string, DoerSession>();
 let recheck: NodeJS.Timeout | undefined;
 const RECHECK_MS = 30_000;
@@ -23,8 +20,6 @@ export function configure(rt: Runtime): void {
 }
 
 export const runtimeOf = (): Runtime | undefined => runtime;
-export const setServerStatus = (s: ServerStatus): void => void (server = s);
-export const serverStatus = (): ServerStatus => server;
 export const liveSessions = (): ReadonlyMap<string, DoerSession> => sessions;
 
 /** Closes sessions whose doer account was removed or disabled. */
