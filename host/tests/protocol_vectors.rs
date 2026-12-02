@@ -22,8 +22,8 @@ fn key(seed: u8) -> [u8; 32] {
 }
 
 fn x25519_public(private: &[u8; 32]) -> [u8; 32] {
-	use snow::resolvers::{CryptoResolver, DefaultResolver};
 	use snow::params::DHChoice;
+	use snow::resolvers::{CryptoResolver, DefaultResolver};
 	let mut dh = DefaultResolver.resolve_dh(&DHChoice::Curve25519).unwrap();
 	dh.set(private);
 	let mut out = [0u8; 32];
@@ -38,8 +38,14 @@ fn transcript(name: &str, protocol: &str, mode: u8) -> Value {
 	let hello = hello(mode, if mode == MODE_PAIR { Some(&id) } else { None });
 	let pro = prologue(&hello);
 	let rpub = x25519_public(&rs);
-	let mut ib = Builder::new(protocol.parse().unwrap()).local_private_key(&is).prologue(&pro).fixed_ephemeral_key_for_testing_only(&ie);
-	let mut rb = Builder::new(protocol.parse().unwrap()).local_private_key(&rs).prologue(&pro).fixed_ephemeral_key_for_testing_only(&re);
+	let mut ib = Builder::new(protocol.parse().unwrap())
+		.local_private_key(&is)
+		.prologue(&pro)
+		.fixed_ephemeral_key_for_testing_only(&ie);
+	let mut rb = Builder::new(protocol.parse().unwrap())
+		.local_private_key(&rs)
+		.prologue(&pro)
+		.fixed_ephemeral_key_for_testing_only(&re);
 	if mode == MODE_PAIR {
 		ib = ib.psk(3, &psk);
 		rb = rb.psk(3, &psk);
@@ -53,7 +59,11 @@ fn transcript(name: &str, protocol: &str, mode: u8) -> Value {
 	let mut out = [0u8; 1024];
 	let mut turn_init = true;
 	while !(init.is_handshake_finished() && resp.is_handshake_finished()) {
-		let (w, r) = if turn_init { (&mut init, &mut resp) } else { (&mut resp, &mut init) };
+		let (w, r) = if turn_init {
+			(&mut init, &mut resp)
+		} else {
+			(&mut resp, &mut init)
+		};
 		let n = w.write_message(&[], &mut buf).unwrap();
 		r.read_message(&buf[..n], &mut out).unwrap();
 		messages.push(hex(&buf[..n]));
@@ -64,12 +74,18 @@ fn transcript(name: &str, protocol: &str, mode: u8) -> Value {
 	let mut i = init.into_transport_mode().unwrap();
 	let mut r = resp.into_transport_mode().unwrap();
 	let plain = [
-		("i2r", r#"{"t":"hello","doer":"0.1.0","proto":1,"platform":"macos","arch":"aarch64"}"#),
+		(
+			"i2r",
+			r#"{"t":"hello","doer":"0.1.0","proto":1,"platform":"macos","arch":"aarch64"}"#,
+		),
 		("r2i", r#"{"t":"welcome","server":"0.1.0"}"#),
 		("r2i", r#"{"t":"call","id":"c1","op":"status","args":{}}"#),
 		("i2r", r#"{"t":"result","id":"c1","data":{"bash":"seatbelt"}}"#),
 		("i2r", REKEY_TEXT),
-		("i2r", r#"{"t":"event","id":"c2","kind":"output","stream":"stdout","data":"after the doer rekeyed\n"}"#),
+		(
+			"i2r",
+			r#"{"t":"event","id":"c2","kind":"output","stream":"stdout","data":"after the doer rekeyed\n"}"#,
+		),
 		("r2i", REKEY_TEXT),
 		("r2i", r#"{"t":"cancel","id":"c2"}"#),
 		("i2r", r#"{"t":"error","id":"c2","code":"cancelled","message":"cancelled"}"#),
@@ -103,11 +119,22 @@ fn split(s: &str) -> Value {
 }
 
 fn generate() -> Value {
-	let pairing = Pairing { doer_pub: x25519_public(&key(1)), psk: key(5), id: [1, 2, 3, 4, 5, 6, 7, 8], expires: 1_800_000_000, host: "ws://yena.example.com/doer".into() };
-	let long = Pairing { host: format!("wss://{}.example.com/doer", "a".repeat(170)), ..pairing.clone() };
+	let pairing = Pairing {
+		doer_pub: x25519_public(&key(1)),
+		psk: key(5),
+		id: [1, 2, 3, 4, 5, 6, 7, 8],
+		expires: 1_800_000_000,
+		host: "ws://yena.example.com/doer".into(),
+	};
+	let long = Pairing {
+		host: format!("wss://{}.example.com/doer", "a".repeat(170)),
+		..pairing.clone()
+	};
 	let valid: Vec<Value> = [&pairing, &long]
 		.iter()
-		.map(|p| json!({"doerPub": hex(&p.doer_pub), "psk": hex(&p.psk), "id": hex(&p.id), "expires": p.expires, "host": p.host, "code": encode(p)}))
+		.map(
+			|p| json!({"doerPub": hex(&p.doer_pub), "psk": hex(&p.psk), "id": hex(&p.id), "expires": p.expires, "host": p.host, "code": encode(p)}),
+		)
 		.collect();
 	let good = encode(&pairing);
 	let flipped = {
@@ -123,7 +150,10 @@ fn generate() -> Value {
 		payload.push(b'x');
 		format!("YD1-{}", yena_doer::code::base32_encode(&payload))
 	};
-	let http = encode(&Pairing { host: "http://yena.example.com/doer".into(), ..pairing.clone() });
+	let http = encode(&Pairing {
+		host: "http://yena.example.com/doer".into(),
+		..pairing.clone()
+	});
 	let invalid = json!([
 		{"code": flipped, "reason": "checksum"},
 		{"code": good.replacen("YD1-", "YA1-", 1), "reason": "prefix"},
@@ -178,7 +208,11 @@ fn generate() -> Value {
 #[test]
 fn vectors_match_the_file() {
 	let file: Value = serde_json::from_str(&std::fs::read_to_string(FILE).expect("protocol/vectors.json; generate it")).unwrap();
-	assert_eq!(file, generate(), "protocol/vectors.json drifted from the code; regenerate it and check the TypeScript side");
+	assert_eq!(
+		file,
+		generate(),
+		"protocol/vectors.json drifted from the code; regenerate it and check the TypeScript side"
+	);
 }
 
 #[test]

@@ -58,7 +58,12 @@ pub enum FromYena {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "lowercase", deny_unknown_fields)]
 pub enum FromDoer {
-	Hello { doer: String, proto: u32, platform: String, arch: String },
+	Hello {
+		doer: String,
+		proto: u32,
+		platform: String,
+		arch: String,
+	},
 	Event {
 		id: String,
 		kind: String,
@@ -69,9 +74,20 @@ pub enum FromDoer {
 		#[serde(skip_serializing_if = "Option::is_none", default)]
 		reason: Option<String>,
 	},
-	Data { id: String, seq: u64, b64: String },
-	Result { id: String, data: Value },
-	Error { id: String, code: ErrorCode, message: String },
+	Data {
+		id: String,
+		seq: u64,
+		b64: String,
+	},
+	Result {
+		id: String,
+		data: Value,
+	},
+	Error {
+		id: String,
+		code: ErrorCode,
+		message: String,
+	},
 	Rekey {},
 }
 

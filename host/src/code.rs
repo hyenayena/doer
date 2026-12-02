@@ -20,7 +20,10 @@ pub struct Pairing {
 
 impl std::fmt::Debug for Pairing {
 	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-		f.debug_struct("Pairing").field("host", &self.host).field("expires", &self.expires).finish_non_exhaustive()
+		f.debug_struct("Pairing")
+			.field("host", &self.host)
+			.field("expires", &self.expires)
+			.finish_non_exhaustive()
 	}
 }
 
@@ -58,7 +61,10 @@ pub fn base32_decode(text: &str) -> Result<Vec<u8>, String> {
 			'I' | 'L' => '1',
 			c => c,
 		};
-		let v = ALPHABET.iter().position(|&a| a as char == c).ok_or("a character that is not in the code alphabet")?;
+		let v = ALPHABET
+			.iter()
+			.position(|&a| a as char == c)
+			.ok_or("a character that is not in the code alphabet")?;
 		acc = (acc << 5) | v as u32;
 		bits += 5;
 		if bits >= 8 {
@@ -111,7 +117,11 @@ pub fn encode(p: &Pairing) -> String {
 	let sum = checksum(&payload);
 	payload.extend_from_slice(&sum);
 	let body = base32_encode(&payload);
-	let groups: Vec<&str> = body.as_bytes().chunks(8).map(|c| std::str::from_utf8(c).unwrap_or_default()).collect();
+	let groups: Vec<&str> = body
+		.as_bytes()
+		.chunks(8)
+		.map(|c| std::str::from_utf8(c).unwrap_or_default())
+		.collect();
 	format!("{PREFIX}{}", groups.join("-"))
 }
 
@@ -142,7 +152,13 @@ pub fn parse(code: &str) -> Result<Pairing, String> {
 	if normalize_url(&host).ok().as_deref() != Some(host.as_str()) {
 		return Err("the code names a host that is not a ws:// or wss:// URL".into());
 	}
-	let mut p = Pairing { doer_pub: [0; 32], psk: [0; 32], id: [0; 8], expires: 0, host };
+	let mut p = Pairing {
+		doer_pub: [0; 32],
+		psk: [0; 32],
+		id: [0; 8],
+		expires: 0,
+		host,
+	};
 	p.doer_pub.copy_from_slice(&payload[1..33]);
 	p.psk.copy_from_slice(&payload[33..65]);
 	p.id.copy_from_slice(&payload[65..73]);

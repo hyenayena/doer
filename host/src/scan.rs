@@ -15,11 +15,19 @@ struct Pattern {
 fn patterns() -> &'static [Pattern] {
 	static P: OnceLock<Vec<Pattern>> = OnceLock::new();
 	P.get_or_init(|| {
-		let p = |id, re: &str, entropy| Pattern { id, re: Regex::new(re).expect("scanner pattern"), entropy };
+		let p = |id, re: &str, entropy| Pattern {
+			id,
+			re: Regex::new(re).expect("scanner pattern"),
+			entropy,
+		};
 		vec![
 			p("pem-private-key", r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----", false),
 			p("aws-access-key", r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b", false),
-			p("github-token", r"\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,})", false),
+			p(
+				"github-token",
+				r"\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,})",
+				false,
+			),
 			p("anthropic-key", r"\bsk-ant-[A-Za-z0-9_-]{20,}", false),
 			p("openai-key", r"\bsk-(?:proj-)?[A-Za-z0-9_-]{32,}", false),
 			p("slack-token", r"\bxox[abposr]-[A-Za-z0-9-]{10,}", false),
@@ -42,7 +50,14 @@ fn entropy(s: &str) -> f64 {
 		counts[b as usize] += 1;
 	}
 	let n = s.len() as f64;
-	counts.iter().filter(|c| **c > 0).map(|c| { let p = f64::from(*c) / n; -p * p.log2() }).sum()
+	counts
+		.iter()
+		.filter(|c| **c > 0)
+		.map(|c| {
+			let p = f64::from(*c) / n;
+			-p * p.log2()
+		})
+		.sum()
 }
 
 pub fn scan_text(text: &str) -> Option<&'static str> {

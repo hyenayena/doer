@@ -26,11 +26,19 @@ pub fn prologue(hello: &[u8]) -> Vec<u8> {
 }
 
 pub fn pair_initiator(key: &[u8; 32], psk: &[u8; 32], prologue: &[u8]) -> Result<HandshakeState, snow::Error> {
-	Builder::new(PAIR.parse()?).local_private_key(key).psk(3, psk).prologue(prologue).build_initiator()
+	Builder::new(PAIR.parse()?)
+		.local_private_key(key)
+		.psk(3, psk)
+		.prologue(prologue)
+		.build_initiator()
 }
 
 pub fn connect_initiator(key: &[u8; 32], pin: &[u8; 32], prologue: &[u8]) -> Result<HandshakeState, snow::Error> {
-	Builder::new(CONNECT.parse()?).local_private_key(key).remote_public_key(pin).prologue(prologue).build_initiator()
+	Builder::new(CONNECT.parse()?)
+		.local_private_key(key)
+		.remote_public_key(pin)
+		.prologue(prologue)
+		.build_initiator()
 }
 
 pub fn generate_keypair() -> Result<([u8; 32], [u8; 32]), snow::Error> {
@@ -58,11 +66,21 @@ pub struct Transport {
 
 impl Transport {
 	pub fn new(state: TransportState) -> Self {
-		Transport { state, sent: 0, since: Instant::now(), every: Duration::from_secs(REKEY_SECS) }
+		Transport {
+			state,
+			sent: 0,
+			since: Instant::now(),
+			every: Duration::from_secs(REKEY_SECS),
+		}
 	}
 
 	pub fn with_interval(state: TransportState, every: Duration) -> Self {
-		Transport { state, sent: 0, since: Instant::now(), every }
+		Transport {
+			state,
+			sent: 0,
+			since: Instant::now(),
+			every,
+		}
 	}
 
 	pub fn remote_static(&self) -> Option<[u8; 32]> {
@@ -78,7 +96,10 @@ impl Transport {
 			return Err(TransportError::TooLarge);
 		}
 		let mut out = vec![0u8; MAX_WS_MESSAGE];
-		let n = self.state.write_message(plaintext, &mut out).map_err(|_| TransportError::TooLarge)?;
+		let n = self
+			.state
+			.write_message(plaintext, &mut out)
+			.map_err(|_| TransportError::TooLarge)?;
 		out.truncate(n);
 		self.sent += 1;
 		Ok(out)

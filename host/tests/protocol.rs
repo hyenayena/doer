@@ -13,7 +13,10 @@ fn vectors() -> Value {
 }
 
 fn unhex(s: &str) -> Vec<u8> {
-	(0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
+	(0..s.len())
+		.step_by(2)
+		.map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+		.collect()
 }
 
 fn arr<const N: usize>(s: &str) -> [u8; N] {
@@ -30,23 +33,48 @@ fn codes_round_trip_and_bad_ones_are_refused() {
 		assert_eq!(p.id, arr::<8>(c["id"].as_str().unwrap()));
 		assert_eq!(u64::from(p.expires), c["expires"].as_u64().unwrap());
 		assert_eq!(p.host, c["host"].as_str().unwrap());
-		let sloppy = c["code"].as_str().unwrap().to_lowercase().replace('-', " ").replacen("yd1 ", "YD1-", 1).replace('0', "o");
+		let sloppy = c["code"]
+			.as_str()
+			.unwrap()
+			.to_lowercase()
+			.replace('-', " ")
+			.replacen("yd1 ", "YD1-", 1)
+			.replace('0', "o");
 		assert_eq!(parse(&sloppy).unwrap(), p, "lowercase, spaces and O for 0 are accepted");
 	}
 	for c in v["code"]["invalid"].as_array().unwrap() {
 		assert!(parse(c["code"].as_str().unwrap()).is_err(), "{}", c["reason"]);
 	}
-	assert!(format!("{:?}", parse(v["code"]["valid"][0]["code"].as_str().unwrap()).unwrap()).find("psk").is_none(), "Debug hides the PSK");
+	assert!(
+		format!("{:?}", parse(v["code"]["valid"][0]["code"].as_str().unwrap()).unwrap())
+			.find("psk")
+			.is_none(),
+		"Debug hides the PSK"
+	);
 }
 
 #[test]
 fn urls_are_normalized() {
 	assert_eq!(normalize_url("ws://Yena.Example.com").unwrap(), "ws://yena.example.com/doer");
 	assert_eq!(normalize_url("wss://h:8443/x").unwrap(), "wss://h:8443/x");
-	for bad in ["http://h", "ws://", "ws://u@h", "ws://h/?q", "ws://h/#f", "ws://h /x", &format!("ws://{}", "a".repeat(200))] {
+	for bad in [
+		"http://h",
+		"ws://",
+		"ws://u@h",
+		"ws://h/?q",
+		"ws://h/#f",
+		"ws://h /x",
+		&format!("ws://{}", "a".repeat(200)),
+	] {
 		assert!(normalize_url(bad).is_err(), "{bad}");
 	}
-	let p = Pairing { doer_pub: [1; 32], psk: [2; 32], id: [3; 8], expires: 9, host: "ws://h/doer".into() };
+	let p = Pairing {
+		doer_pub: [1; 32],
+		psk: [2; 32],
+		id: [3; 8],
+		expires: 9,
+		host: "ws://h/doer".into(),
+	};
 	assert!(encode(&p).starts_with("YD1-"));
 }
 
@@ -56,7 +84,10 @@ fn fingerprints_use_256_distinct_words() {
 	assert_eq!(w.len(), 256);
 	assert_eq!(w.iter().collect::<HashSet<_>>().len(), 256);
 	for f in vectors()["fingerprint"].as_array().unwrap() {
-		let got = fingerprint(&arr::<32>(f["yenaPub"].as_str().unwrap()), &arr::<32>(f["doerPub"].as_str().unwrap()));
+		let got = fingerprint(
+			&arr::<32>(f["yenaPub"].as_str().unwrap()),
+			&arr::<32>(f["doerPub"].as_str().unwrap()),
+		);
 		assert_eq!(got, f["words"].as_str().unwrap());
 		assert_eq!(got.split(' ').count(), 6);
 	}
@@ -83,7 +114,10 @@ fn pair_of(protocol: &str, psk: Option<&[u8; 32]>) -> (Transport, Transport) {
 		rd.read_message(&buf[..n], &mut out).unwrap();
 		init_turn = !init_turn;
 	}
-	(Transport::new(i.into_transport_mode().unwrap()), Transport::with_interval(r.into_transport_mode().unwrap(), Duration::from_secs(600)))
+	(
+		Transport::new(i.into_transport_mode().unwrap()),
+		Transport::with_interval(r.into_transport_mode().unwrap(), Duration::from_secs(600)),
+	)
 }
 
 #[test]
@@ -113,7 +147,11 @@ fn a_wrong_psk_or_pin_fails_the_handshake() {
 	let (_, other) = noise::generate_keypair().unwrap();
 	let pro = b"p".to_vec();
 	let mut i = noise::connect_initiator(&ik, &other, &pro).unwrap();
-	let mut r = Builder::new(noise::CONNECT.parse().unwrap()).local_private_key(&rk).prologue(&pro).build_responder().unwrap();
+	let mut r = Builder::new(noise::CONNECT.parse().unwrap())
+		.local_private_key(&rk)
+		.prologue(&pro)
+		.build_responder()
+		.unwrap();
 	let (mut buf, mut out) = ([0u8; 1024], [0u8; 1024]);
 	let n = i.write_message(&[], &mut buf).unwrap();
 	assert!(r.read_message(&buf[..n], &mut out).is_err());
@@ -123,11 +161,25 @@ fn a_wrong_psk_or_pin_fails_the_handshake() {
 fn messages_refuse_unknown_keys_and_types() {
 	let ok: FromYena = serde_json::from_str(r#"{"t":"call","id":"c1","op":"status","args":{}}"#).unwrap();
 	assert!(matches!(ok, FromYena::Call { .. }));
-	for bad in [r#"{"t":"call","id":"c1","op":"status","args":{},"x":1}"#, r#"{"t":"nope"}"#, r#"{"t":"cancel","id":3}"#, r#"{"t":"rekey","x":1}"#] {
+	for bad in [
+		r#"{"t":"call","id":"c1","op":"status","args":{},"x":1}"#,
+		r#"{"t":"nope"}"#,
+		r#"{"t":"cancel","id":3}"#,
+		r#"{"t":"rekey","x":1}"#,
+	] {
 		assert!(serde_json::from_str::<FromYena>(bad).is_err(), "{bad}");
 	}
-	let ev = FromDoer::Event { id: "c".into(), kind: "waiting".into(), stream: None, data: None, reason: Some("confirm".into()) };
-	assert_eq!(serde_json::to_string(&ev).unwrap(), r#"{"t":"event","id":"c","kind":"waiting","reason":"confirm"}"#);
+	let ev = FromDoer::Event {
+		id: "c".into(),
+		kind: "waiting".into(),
+		stream: None,
+		data: None,
+		reason: Some("confirm".into()),
+	};
+	assert_eq!(
+		serde_json::to_string(&ev).unwrap(),
+		r#"{"t":"event","id":"c","kind":"waiting","reason":"confirm"}"#
+	);
 	assert_eq!(serde_json::to_string(&FromDoer::Rekey {}).unwrap(), REKEY_TEXT);
 }
 
@@ -139,8 +191,18 @@ fn scanner_vectors_hit_and_miss_and_a_split_secret_is_found() {
 		let joined = parts.concat();
 		assert_eq!(scan_text(&format!("x {joined} y")), h["pattern"].as_str(), "{}", h["pattern"]);
 		let mut s = StreamScanner::default();
-		assert_eq!(s.scan("c1/out", parts[0].as_bytes()), None, "{}: the first half alone", h["pattern"]);
-		assert_eq!(s.scan("c1/out", parts[1].as_bytes()), h["pattern"].as_str(), "{}: split", h["pattern"]);
+		assert_eq!(
+			s.scan("c1/out", parts[0].as_bytes()),
+			None,
+			"{}: the first half alone",
+			h["pattern"]
+		);
+		assert_eq!(
+			s.scan("c1/out", parts[1].as_bytes()),
+			h["pattern"].as_str(),
+			"{}: split",
+			h["pattern"]
+		);
 	}
 	for m in v["scanner"]["misses"].as_array().unwrap() {
 		assert_eq!(scan_text(m.as_str().unwrap()), None, "{m}");
