@@ -1,0 +1,17 @@
+{
+	"name": "doer",
+	"version": "0.1.0",
+	"description": "Doers on your own machines: list, read, write and sandboxed bash in folders you allow there",
+	"runtime": "node",
+	"entry": "src/index.ts",
+	"credentials": {
+		"doer": "write",
+		"doer-server": "write"
+	},
+	"dependencies": {
+		"core": {
+			"source": "core",
+			"version": "^0.23.22"
+		}
+	}
+}
