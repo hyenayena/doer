@@ -61,3 +61,35 @@ pub fn uid() -> u32 {
 pub fn uid() -> u32 {
 	0
 }
+
+/// Holds `run.lock` in the config folder for as long as the doer runs, so a second doer with the same pairing
+/// refuses to start instead of the two pushing each other off Yena in turn. The lock goes with the process.
+#[cfg(unix)]
+pub fn single(dir: &std::path::Path) -> Result<std::fs::File, String> {
+	use std::io::{Read, Seek, Write};
+	use std::os::unix::io::AsRawFd;
+	std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+	let mut f = std::fs::OpenOptions::new()
+		.read(true)
+		.write(true)
+		.create(true)
+		.truncate(false)
+		.open(dir.join("run.lock"))
+		.map_err(|e| format!("cannot open the run lock: {e}"))?;
+	if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+		let mut pid = String::new();
+		let _ = f.read_to_string(&mut pid);
+		let pid = pid.trim();
+		let who = if pid.chars().all(|c| c.is_ascii_digit()) && !pid.is_empty() { format!(" (pid {pid})") } else { String::new() };
+		return Err(format!("another yena-doer is already running{who}; two would push each other off Yena"));
+	}
+	let _ = f.set_len(0);
+	let _ = f.rewind();
+	let _ = write!(f, "{}", std::process::id());
+	Ok(f)
+}
+
+#[cfg(not(unix))]
+pub fn single(_dir: &std::path::Path) -> Result<(), String> {
+	Ok(())
+}

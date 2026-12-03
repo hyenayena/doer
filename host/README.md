@@ -15,7 +15,7 @@ The wire format is in `../protocol/README.md`; the yena side is the `doer` modul
 
 Commands: `pair <url> [--ttl <time>] [--new]`, `run`, `allow <dir> [--name <n>] [--net] [--confirm]`, `disallow <name>`, `folders`, `status`, `unpair` (forgets the server and makes a new doer key, so the old pairing is useless), `audit [--tail <n>]`, `--version`, `help`.
 Exit codes: 0 ok, 1 error, 2 usage, 3 yena refused this doer (removed, or yena's key changed: pair again).
-The doer refuses to run as root.
+The doer refuses to run as root, and only one doer runs per user: a second `yena-doer` (or `pair`) stops with "already running", since two with the same pairing would push each other off Yena.
 
 ## Where it keeps things
 - Config (0700): macOS `~/Library/Application Support/yena-doer`, Linux `${XDG_CONFIG_HOME:-~/.config}/yena-doer`, Windows `%APPDATA%\yena-doer`: `key` (the doer's private key, 0600) and `config.json` (0600: the server URL and pinned key, a pending pairing, the folders).

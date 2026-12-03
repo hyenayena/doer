@@ -139,6 +139,7 @@ fn pair_cmd(url: &str, rest: &[&str]) -> Result<i32, String> {
 fn pair(url: &str, ttl: Option<u32>, fresh: bool) -> Result<i32, String> {
 	let url = normalize_url(url)?;
 	let (store, state) = stores()?;
+	let _lock = platform::single(&store.dir)?;
 	let key = store.key_or_new()?;
 	let mut c = store.load()?;
 	let now = now_secs();
@@ -182,6 +183,7 @@ fn pair(url: &str, ttl: Option<u32>, fresh: bool) -> Result<i32, String> {
 
 fn run() -> Result<i32, String> {
 	let (store, state) = stores()?;
+	let _lock = platform::single(&store.dir)?;
 	let key = store.key()?.ok_or("this doer has no key yet; pair first: yena-doer pair <url>")?;
 	let c = store.load()?;
 	let ctx = ctx(store, state);
