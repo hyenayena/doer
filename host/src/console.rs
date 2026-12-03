@@ -33,6 +33,33 @@ pub const GREEN: &str = "32";
 pub const YELLOW: &str = "33";
 pub const MAGENTA: &str = "35";
 pub const CYAN: &str = "36";
+/// Yena's gold, the colour of the paw on Yena's own banner.
+pub const GOLD: &str = "38;5;220";
+
+/// Yena's paw, small: four toes over the pad, as on Yena's banner.
+pub const PAW: [&str; 4] = [
+	"  ▄▄ ▄▄",
+	"▄▄ ▀▀ ▀▀ ▄▄",
+	"▀▀ ▄▄▄▄▄ ▀▀",
+	"  ▀▀▀▀▀▀▀",
+];
+
+/// The paw in gold with `side` lines beside its middle rows; each line padded so the text lines up.
+pub fn with_paw(side: &[String], on: bool) -> String {
+	let width = PAW.iter().map(|r| r.chars().count()).max().unwrap_or(0);
+	let top = (PAW.len().saturating_sub(side.len())) / 2;
+	PAW.iter()
+		.enumerate()
+		.map(|(i, row)| {
+			let paw = paint(&format!("{BOLD};{GOLD}"), row, on);
+			match i.checked_sub(top).and_then(|j| side.get(j)) {
+				Some(text) => format!("{paw}{}   {text}", " ".repeat(width - row.chars().count())),
+				None => paw,
+			}
+		})
+		.collect::<Vec<_>>()
+		.join("\n")
+}
 
 /// Colour only on a terminal and without NO_COLOR, so a log file stays plain text.
 pub fn colors(tty: bool) -> bool {

@@ -82,3 +82,11 @@ fn console_colours_only_when_asked() {
 	let l = call_line("bash", "P", "ls", "denied", 0, true).unwrap();
 	assert!(l.contains("\x1b[1;35mbash \x1b[0m") && l.contains("\x1b[1;31m✗ denied"), "{l:?}");
 }
+
+#[test]
+fn the_banner_puts_two_lines_beside_the_paw() {
+	use yena_doer::console::with_paw;
+	let b = with_paw(&["a".into(), "b".into()], false);
+	assert_eq!(b, "  ▄▄ ▄▄\n▄▄ ▀▀ ▀▀ ▄▄   a\n▀▀ ▄▄▄▄▄ ▀▀   b\n  ▀▀▀▀▀▀▀");
+	assert!(with_paw(&[], true).contains("\x1b[1;38;5;220m"));
+}
