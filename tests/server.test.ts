@@ -86,14 +86,24 @@ test('a doer pairs with its code, then connects with IK and serves calls', async
 	doer.send({t: 'result', id: rc!['id'], data: {size: 3, eof: true, sha256: '74a1e4cf0d6fff0cae04d1fb7e0e1b19bd6d6fc8a5c8a1a5e3d0b0e5b6c1bb47'}});
 	await assert.rejects(reading, /sha256/, 'a wrong hash is caught');
 
-	const writing = doerWrite({doer: 'mac', folder: 'web', path: 'b.txt'}, Buffer.from('hello\n'), 'create');
+	const asked: string[] = [];
+	const writing = doerWrite({doer: 'mac', folder: 'web', path: 'b.txt'}, Buffer.from('hello\n'), 'create', {ask: async q => (asked.push(q), true)});
 	const wc = await doer.read();
 	const chunk = await doer.read();
 	assert.equal(Buffer.from(chunk!['b64'] as string, 'base64').toString(), 'hello\n');
 	assert.equal(chunk!['last'], true);
-	doer.send({t: 'event', id: wc!['id'], kind: 'waiting', reason: 'confirm'});
+	doer.send({t: 'event', id: wc!['id'], kind: 'ask', data: 'Write web/b.txt? It is an autorun file.'});
+	assert.deepEqual(await doer.read(), {t: 'answer', id: wc!['id'], yes: true}, 'the user answers in yena, the doer hears it');
+	assert.deepEqual(asked, ['Write web/b.txt? It is an autorun file.']);
 	doer.send({t: 'result', id: wc!['id'], data: {size: 6, created: true}});
 	assert.deepEqual(await writing, {size: 6, created: true});
+
+	const unasked = doerRead({doer: 'mac', folder: 'web', path: 'c.txt'});
+	const uc = await doer.read();
+	doer.send({t: 'event', id: uc!['id'], kind: 'ask', data: 'Read web/c.txt?'});
+	assert.deepEqual(await doer.read(), {t: 'answer', id: uc!['id'], yes: false}, 'nobody to ask: no');
+	doer.send({t: 'error', id: uc!['id'], code: 'refused', message: 'the user said no'});
+	await assert.rejects(unasked, /said no/);
 
 	const out: string[] = [];
 	const running = doerBash({doer: 'mac', folder: 'web', path: ''}, 'ls', {onEvent: e => e.kind === 'output' && out.push(e.data)});

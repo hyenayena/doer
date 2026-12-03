@@ -15,7 +15,7 @@ This module is the yena side: the endpoint `ws://<host>/doer` on the web module'
 - `doer write <target> [--create|--replace] <text…>` (confirm; the assistant is always asked, also in auto mode).
 - `doer bash <target> [--timeout <s>] [--autorun] <command…>` (confirm; always asked): the output is untrusted data from that machine, shown sanitized; a non-zero exit, signal or timeout ends the command with an error after the output.
 - `doer rotate-key` (deny; refused for an assistant): a new server key; every doer pairs again.
-- A target is `doer:folder[/path]`. `waiting` events print `Waiting for approval on <doer>…` while the machine asks its person.
+- A target is `doer:folder[/path]`. The doer's questions (`ask` events: `.yenarules` ask rules, autorun files, folders allowed with `--confirm`, `bash --autorun`) are asked in yena, never on the machine: an assistant's run asks the user through the host's `CommandContext.confirm` (always a prompt, auto mode and "always" do not apply); a line the user typed is already their yes; a caller that cannot ask answers no. The ops take an `ask` option for this (`Ask`).
 
 ## Installing yena-doer on a machine
 - `doer install [--url <address>]` (safe) prints one line for the machine: it downloads `/doer/install.sh` from yena, checks its SHA-256 against the hash printed in yena's console (trust the console, not the network), and runs it. The installer picks the build from `uname -s`/`uname -m` (macOS or Linux, arm64 or x86_64), downloads `/doer/bin/<target>`, checks the SHA-256 it carries, and installs `~/.local/bin/yena-doer` (`YENA_DOER_DIR` to change it); it refuses root and prints the pairing command. A changed download installs nothing.

@@ -87,6 +87,7 @@ fn handshake<L: Link>(link: &mut L, key: &[u8; 32], mode: &Mode) -> Result<Trans
 struct Live {
 	cancel: Arc<AtomicBool>,
 	data: Sender<Chunk>,
+	answers: Sender<bool>,
 }
 
 pub struct Session<'a, L: Link> {
@@ -280,11 +281,13 @@ fn serve<L: Link>(s: &mut Session<'_, L>, ctx: Arc<Ctx>) -> Outcome {
 				}
 				let cancel = Arc::new(AtomicBool::new(false));
 				let (dtx, drx) = channel();
+				let (atx, arx) = channel();
 				calls.insert(
 					id.clone(),
 					Live {
 						cancel: cancel.clone(),
 						data: dtx,
+						answers: atx,
 					},
 				);
 				let call = Call {
@@ -293,6 +296,7 @@ fn serve<L: Link>(s: &mut Session<'_, L>, ctx: Arc<Ctx>) -> Outcome {
 					args,
 					cancel,
 					data: drx,
+					answers: arx,
 					out: Out(out_tx.clone()),
 				};
 				let ctx = ctx.clone();
@@ -313,6 +317,12 @@ fn serve<L: Link>(s: &mut Session<'_, L>, ctx: Arc<Ctx>) -> Outcome {
 				};
 				c.cancel.store(true, Ordering::SeqCst);
 			}
+			// An answer may come after the call ended (cancelled or timed out): then it is dropped.
+			FromYena::Answer { id, yes } => {
+				if let Some(c) = calls.get(&id) {
+					let _ = c.answers.send(yes);
+				}
+			}
 			FromYena::Rekey {} => {}
 			FromYena::Welcome { .. } => break close(s.link, Outcome::Protocol("a second welcome".into())),
 		}
@@ -329,7 +339,7 @@ fn serve<L: Link>(s: &mut Session<'_, L>, ctx: Arc<Ctx>) -> Outcome {
 
 fn msg_id(m: &FromYena) -> Option<String> {
 	match m {
-		FromYena::Call { id, .. } | FromYena::Data { id, .. } | FromYena::Cancel { id } => Some(id.clone()),
+		FromYena::Call { id, .. } | FromYena::Data { id, .. } | FromYena::Cancel { id } | FromYena::Answer { id, .. } => Some(id.clone()),
 		_ => None,
 	}
 }

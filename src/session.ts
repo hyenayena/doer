@@ -12,8 +12,9 @@ export class DoerError extends Error {
 }
 
 export type DoerHello = Extract<FromDoer, {t: 'hello'}>;
-export type CallEvent = {kind: 'output'; stream: 'stdout' | 'stderr'; data: string} | {kind: 'waiting'};
-export type CallOptions = {signal?: AbortSignal; onEvent?: (e: CallEvent) => void; upload?: Buffer};
+export type CallEvent = {kind: 'output'; stream: 'stdout' | 'stderr'; data: string};
+// `ask` answers the doer's questions (.yenarules ask rules, autorun files, folders allowed with --confirm); without it every answer is no.
+export type CallOptions = {signal?: AbortSignal; onEvent?: (e: CallEvent) => void; ask?: (question: string) => Promise<boolean>; upload?: Buffer};
 export type CallResult = {data: Record<string, unknown>; bytes: Buffer};
 
 type Pending = {op: string; resolve: (r: CallResult) => void; reject: (e: DoerError) => void; opts: CallOptions; chunks: Buffer[]; size: number; seq: number};
@@ -98,7 +99,8 @@ export class DoerSession {
 		}
 		switch (msg.t) {
 			case 'event':
-				call.opts.onEvent?.(msg.kind === 'output' ? {kind: 'output', stream: msg.stream, data: msg.data} : {kind: 'waiting'});
+				if (msg.kind === 'output') call.opts.onEvent?.({kind: 'output', stream: msg.stream, data: msg.data});
+				else this.#answer(msg.id, call, msg.data);
 				return;
 			case 'data': {
 				if (msg.seq !== call.seq) return this.close(1002, 'data out of order');
@@ -117,6 +119,14 @@ export class DoerSession {
 			case 'error':
 				return this.#finish(msg.id, new DoerError(msg.code, msg.message));
 		}
+	}
+
+	#answer(id: string, call: Pending, question: string): void {
+		const ask = call.opts.ask;
+		void (ask ? ask(question).catch(() => false) : Promise.resolve(false)).then(yes => {
+			this.#log.info('doer question answered', {doer: this.name, op: call.op, yes: yes === true});
+			if (this.#calls.get(id) === call && !this.closed) this.#send({t: 'answer', id, yes: yes === true});
+		});
 	}
 
 	#finish(id: string, e: DoerError): void {

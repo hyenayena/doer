@@ -25,17 +25,17 @@ The doer refuses to run as root.
 ## What yena can do in an allowed folder
 - `allow` refuses `/`, your home folder and the folders above it, system folders, secret folders (`.ssh`, cloud credentials, keychains…), the doer's own folders and any folder that overlaps another allowed one.
 - Paths stay inside the folder's real path (no `..`, no symlink out); files with secret names (`.env*` except templates, keys and certificates, `id_*` private keys, `.netrc`, `.npmrc`, `secrets/`, `credentials.json`, `.pypirc`, `.git-credentials`) are never read or written; `.yenarules`, `.git/hooks`, `.git/config`, `.envrc` and `.yena` are never written.
-- `.yenarules` files in the folder apply as in yena: `[deny read]`, `[deny write]` refuse; `[ask read]`, `[ask write]` ask you here first.
-- Writing an autorun file (build scripts, `package.json`, `Makefile`, `Dockerfile`, CI and editor folders, shell rc files, `.git/info`…) asks you first.
+- `.yenarules` files in the folder apply as in yena: `[deny read]`, `[deny write]` refuse; `[ask read]`, `[ask write]` ask you first, in Yena.
+- Writing an autorun file (build scripts, `package.json`, `Makefile`, `Dockerfile`, CI and editor folders, shell rc files, `.git/info`…) asks you first, in Yena.
 
 ## Commands (bash)
 - macOS: Seatbelt (`sandbox-exec`); Linux: bubblewrap (`bwrap`, install it from your distribution); Windows: not supported yet.
 - A command writes only in its folder and a private temp folder; it reads the system, the folder and your toolchains (`.cargo/bin`, `.rustup`, `.nvm`, `.pyenv`…), but not the rest of your home, other homes or mounted volumes, and never secret files.
 - No network unless the folder was allowed with `--net` (then outbound only).
-- Autorun files cannot be changed by a command (macOS: denied; Linux: changed ones are put back afterwards and reported) unless yena asks with `--autorun`, which you confirm here.
-- With `--confirm` on the folder, every command asks you first.
+- Autorun files cannot be changed by a command (macOS: denied; Linux: changed ones are put back afterwards and reported) unless Yena asks with `--autorun`, which you confirm in Yena.
+- With `--confirm` on the folder, every command asks you first, in Yena.
 - Limits: 120 s by default, at most 1800 s; 4 MiB of output; 4 commands at once.
-- Questions on the machine need a terminal: run the doer in one. Without a terminal, every question is answered "no". A question unanswered for 120 s is a "no".
+- The doer never asks anything on its own terminal: start it and leave it. Each question goes to Yena, which asks you (in the chat when an assistant runs the command; a command you typed yourself counts as your yes). No answer within 15 minutes is a "no".
 
 ## The secret scanner
 Every message in both directions is scanned for private keys and well-known token formats; a hit stops that call (`blocked`), and a command whose output hit is killed. It is best effort; the boundary is the sandbox and the path rules.

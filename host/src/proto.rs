@@ -50,6 +50,8 @@ pub enum FromYena {
 	Call { id: String, op: String, args: Value },
 	Data { id: String, seq: u64, b64: String, last: bool },
 	Cancel { id: String },
+	// The user's answer to the call's `ask` event.
+	Answer { id: String, yes: bool },
 	// A struct variant, so an extra key is refused like everywhere else.
 	Rekey {},
 }

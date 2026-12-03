@@ -18,8 +18,8 @@ pub const LIST_MAX: usize = 5000;
 pub const COMMAND_MAX: usize = 64 * 1024;
 pub const TIMEOUT_DEFAULT: u64 = 120;
 pub const TIMEOUT_MAX: u64 = 1800;
-pub const PROMPT_SECS: u64 = 120;
-pub const PROMPT_QUEUE: usize = 8;
+// How long a question waits for the user's answer in Yena (Yena's own permission prompts wait 15 minutes).
+pub const PROMPT_SECS: u64 = 900;
 pub const OUT_QUEUE: usize = 256;
 pub const SCAN_CARRY: usize = 512;
 pub const CODE_TTL_SECS: u32 = 600;

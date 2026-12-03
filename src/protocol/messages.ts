@@ -6,7 +6,7 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
 export type FromDoer =
 	| {t: 'hello'; doer: string; proto: number; platform: 'macos' | 'linux' | 'windows'; arch: 'aarch64' | 'x86_64'}
 	| {t: 'event'; id: string; kind: 'output'; stream: 'stdout' | 'stderr'; data: string}
-	| {t: 'event'; id: string; kind: 'waiting'; reason: 'confirm'}
+	| {t: 'event'; id: string; kind: 'ask'; data: string}
 	| {t: 'data'; id: string; seq: number; b64: string}
 	| {t: 'result'; id: string; data: Record<string, unknown>}
 	| {t: 'error'; id: string; code: ErrorCode; message: string}
@@ -40,7 +40,7 @@ export function readFromDoer(text: string): FromDoer | undefined {
 		case 'event':
 			if (!id(v['id'])) return undefined;
 			if (v['kind'] === 'output') return keysAre(v, ['t', 'id', 'kind', 'stream', 'data']) && (v['stream'] === 'stdout' || v['stream'] === 'stderr') && str(v['data'], 64 * 1024) ? (v as FromDoer) : undefined;
-			if (v['kind'] === 'waiting') return keysAre(v, ['t', 'id', 'kind', 'reason']) && v['reason'] === 'confirm' ? (v as FromDoer) : undefined;
+			if (v['kind'] === 'ask') return keysAre(v, ['t', 'id', 'kind', 'data']) && str(v['data'], 1000) && v['data'] !== '' ? (v as FromDoer) : undefined;
 			return undefined;
 		case 'data':
 			return keysAre(v, ['t', 'id', 'seq', 'b64']) && id(v['id']) && Number.isSafeInteger(v['seq']) && (v['seq'] as number) >= 0 && str(v['b64'], 64 * 1024) && B64.test(v['b64'] as string) ? (v as FromDoer) : undefined;

@@ -2,16 +2,10 @@ mod common;
 use common::TempDir;
 use serde_json::json;
 use yena_doer::audit::{fields, Audit};
-use yena_doer::confirm::{clean, is_yes};
+use yena_doer::confirm::clean;
 
 #[test]
-fn only_y_or_yes_is_yes_and_prompt_text_is_cleaned() {
-	for y in ["y", "Y", "yes", " YES \n"] {
-		assert!(is_yes(y), "{y:?}");
-	}
-	for n in ["", "n", "no", "yep", "sure", "y y"] {
-		assert!(!is_yes(n), "{n:?}");
-	}
+fn prompt_text_is_cleaned() {
 	assert_eq!(clean("a\x1b[31mb\nc", 100), "a [31mb c");
 	assert_eq!(clean(&"x".repeat(10), 5).chars().count(), 5);
 }
@@ -81,4 +75,33 @@ fn console_colours_only_when_asked() {
 	assert_eq!(paint("1", "x", true), "\x1b[1mx\x1b[0m");
 	let l = call_line("bash", "P", "ls", "denied", 0, true).unwrap();
 	assert!(l.contains("\x1b[1;35mbash\x1b[0m") && l.contains("\x1b[1;31m✗ denied"), "{l:?}");
+}
+
+#[test]
+fn questions_go_to_yena_and_wait_for_its_answer() {
+	use std::sync::atomic::AtomicBool;
+	use std::sync::mpsc::{channel, sync_channel};
+	use std::sync::Arc;
+	use yena_doer::confirm::{Answer, Prompter, YenaPrompter};
+	use yena_doer::ops::{Call, Out};
+	use yena_doer::proto::FromDoer;
+	let make = || {
+		let (tx, rx) = sync_channel(8);
+		let (atx, arx) = channel();
+		let call = Call { id: "q1".into(), op: "read".into(), args: json!({}), cancel: Arc::new(AtomicBool::new(false)), data: channel().1, answers: arx, out: Out(tx) };
+		(call, rx, atx)
+	};
+	let (call, rx, atx) = make();
+	atx.send(true).unwrap();
+	assert_eq!(YenaPrompter::default().ask(&call, "Read w/a?"), Answer::Yes);
+	assert!(matches!(rx.try_recv().unwrap(), FromDoer::Event { kind, data: Some(q), .. } if kind == "ask" && q == "Read w/a?"));
+	let (call, _rx, atx) = make();
+	atx.send(false).unwrap();
+	assert_eq!(YenaPrompter::default().ask(&call, "q"), Answer::No);
+	let (call, _rx, atx) = make();
+	drop(atx);
+	assert_eq!(YenaPrompter::default().ask(&call, "q"), Answer::Cancelled, "the connection went away");
+	let (call, _rx, _atx) = make();
+	call.cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+	assert_eq!(YenaPrompter::default().ask(&call, "q"), Answer::Cancelled);
 }

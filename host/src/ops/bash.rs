@@ -1,7 +1,7 @@
 //! bash: one command in an allowed folder, inside the OS sandbox, with a time limit, an output cap and the autorun guard.
 
-use super::{args, err, folder, Call, Ctx, OpResult};
-use crate::confirm::{clean, Answer};
+use super::{args, ask, err, folder, Call, Ctx, OpResult};
+use crate::confirm::clean;
 use crate::guard::autorun::Snapshot;
 use crate::limits::{AUTORUN_CHANGED_MAX, BASH_AT_ONCE, COMMAND_MAX, EVENT_MAX, OUTPUT_MAX, TIMEOUT_DEFAULT, TIMEOUT_MAX};
 use crate::proto::{ErrorCode, FromDoer};
@@ -33,17 +33,6 @@ struct BashArgs {
 	command: String,
 	timeout: Option<u64>,
 	autorun: Option<bool>,
-}
-
-fn ask(ctx: &Ctx, call: &Call, text: &str) -> Result<(), (ErrorCode, String)> {
-	call.waiting();
-	match ctx.prompter.ask(text) {
-		Answer::Yes => Ok(()),
-		Answer::Busy => err(ErrorCode::Busy, "too many questions are waiting on the machine"),
-		Answer::Timeout => err(ErrorCode::Refused, "no answer on the machine in time"),
-		Answer::NoTerminal => err(ErrorCode::Refused, "the doer has no terminal to ask in"),
-		Answer::No => err(ErrorCode::Refused, "the person at the machine said no"),
-	}
 }
 
 fn private_tmp() -> PathBuf {
@@ -106,11 +95,11 @@ pub fn bash(ctx: &Ctx, call: &Call) -> OpResult {
 	let _slot = Slot;
 	let autorun = a.autorun == Some(true);
 	if f.confirm || autorun {
-		let extra = if autorun { " and may change autorun files" } else { "" };
+		let extra = if autorun { " It may change autorun files." } else { "" };
 		ask(
 			ctx,
 			call,
-			&format!("Yena wants to run in {}{extra}: {}", clean(&f.name, 64), clean(&a.command, 300)),
+			&format!("Run in {}: {}?{extra}", clean(&f.name, 64), clean(&a.command, 300)),
 		)?;
 	}
 	let base = private_tmp();

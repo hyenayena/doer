@@ -3,7 +3,7 @@
 use crate::audit::{now_secs, Audit};
 use crate::code::{encode, normalize_url, Pairing};
 use crate::config::{allow, hex, unhex, AllowContext, Pending, Store, SYSTEM_DIRS};
-use crate::confirm::TtyPrompter;
+use crate::confirm::YenaPrompter;
 use crate::console::{self, paint, BOLD, CYAN, DIM, RED, YELLOW};
 use crate::fingerprint::fingerprint;
 use crate::limits::{CODE_TTL_MAX_SECS, CODE_TTL_SECS};
@@ -44,7 +44,7 @@ pub fn sandbox() -> Sandbox {
 fn ctx(store: Store, state: Option<PathBuf>) -> Arc<Ctx> {
 	Arc::new(Ctx {
 		store: Arc::new(store),
-		prompter: Arc::new(TtyPrompter::default()),
+		prompter: Arc::new(YenaPrompter::default()),
 		audit: Arc::new(Audit::new(state)),
 		sandbox: sandbox(),
 	})

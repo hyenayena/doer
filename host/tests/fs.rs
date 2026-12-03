@@ -50,6 +50,7 @@ fn call(ctx: &Ctx, op: &str, args: Value, chunks: Vec<Chunk>) -> (Vec<FromDoer>,
 			args,
 			cancel: Arc::new(AtomicBool::new(false)),
 			data: drx,
+			answers: channel().1,
 			out: Out(tx),
 		},
 	);
@@ -147,9 +148,8 @@ fn read_streams_chunks_with_a_hash_and_honours_rules() {
 	.unwrap();
 	assert_eq!((r["bytes"].as_u64(), r["eof"].as_bool()), (Some(10), Some(false)));
 	t.put("work/.yenarules", "[ask read]\nbig.bin\n");
-	let (msgs, r) = call(&ctx, "read", json!({"folder": "w", "path": "big.bin"}), vec![]);
-	assert_eq!(r.unwrap_err().0, ErrorCode::Refused, "ask read prompts and the person said no");
-	assert!(matches!(&msgs[0], FromDoer::Event { kind, .. } if kind == "waiting"));
+	let (_, r) = call(&ctx, "read", json!({"folder": "w", "path": "big.bin"}), vec![]);
+	assert_eq!(r.unwrap_err().0, ErrorCode::Refused, "ask read asks and the user said no");
 	t.put("work/.env", "SECRET=1");
 	assert_eq!(
 		call(&ctx, "read", json!({"folder": "w", "path": ".env"}), vec![]).1.unwrap_err().0,

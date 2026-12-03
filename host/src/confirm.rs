@@ -1,17 +1,18 @@
-//! Prompts for the person at the machine: one at a time, at most 8 waiting, 120 s each; only "y" or "yes" is yes.
+//! Questions for the person: the doer never asks on its own terminal. It sends Yena an `ask` event with the question,
+//! Yena asks the user, and only Yena's `answer` with `yes` lets the call go on; no answer in time is a no.
 
-use crate::limits::{PROMPT_QUEUE, PROMPT_SECS};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
-use std::time::Duration;
+use crate::limits::PROMPT_SECS;
+use crate::ops::Call;
+use crate::proto::FromDoer;
+use std::sync::mpsc::RecvTimeoutError;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Answer {
 	Yes,
 	No,
 	Timeout,
-	NoTerminal,
-	Busy,
+	Cancelled,
 }
 
 impl Answer {
@@ -19,13 +20,14 @@ impl Answer {
 		match self {
 			Answer::Yes => "yes",
 			Answer::Timeout => "timeout",
-			_ => "no",
+			Answer::Cancelled => "cancelled",
+			Answer::No => "no",
 		}
 	}
 }
 
 pub trait Prompter: Send + Sync {
-	fn ask(&self, text: &str) -> Answer;
+	fn ask(&self, call: &Call, text: &str) -> Answer;
 }
 
 pub fn clean(text: &str, max: usize) -> String {
@@ -36,99 +38,52 @@ pub fn clean(text: &str, max: usize) -> String {
 	out
 }
 
-pub fn is_yes(line: &str) -> bool {
-	matches!(line.trim().to_ascii_lowercase().as_str(), "y" | "yes")
-}
-
-pub struct TtyPrompter {
-	one: Mutex<()>,
-	waiting: AtomicUsize,
+/// Asks through the call's own connection to Yena.
+pub struct YenaPrompter {
 	timeout: Duration,
 }
 
-impl Default for TtyPrompter {
+impl Default for YenaPrompter {
 	fn default() -> Self {
-		TtyPrompter {
-			one: Mutex::new(()),
-			waiting: AtomicUsize::new(0),
+		YenaPrompter {
 			timeout: Duration::from_secs(PROMPT_SECS),
 		}
 	}
 }
 
-impl Prompter for TtyPrompter {
-	fn ask(&self, text: &str) -> Answer {
-		if self.waiting.fetch_add(1, Ordering::SeqCst) >= PROMPT_QUEUE {
-			self.waiting.fetch_sub(1, Ordering::SeqCst);
-			return Answer::Busy;
+impl Prompter for YenaPrompter {
+	fn ask(&self, call: &Call, text: &str) -> Answer {
+		let sent = call.out.send(FromDoer::Event {
+			id: call.id.clone(),
+			kind: "ask".into(),
+			stream: None,
+			data: Some(clean(text, 600)),
+			reason: None,
+		});
+		if !sent {
+			return Answer::Cancelled;
 		}
-		let answer = {
-			let _guard = self.one.lock().unwrap_or_else(|e| e.into_inner());
-			tty_ask(&clean(text, 600), self.timeout)
-		};
-		self.waiting.fetch_sub(1, Ordering::SeqCst);
-		answer
+		let deadline = Instant::now() + self.timeout;
+		loop {
+			if call.cancelled() {
+				return Answer::Cancelled;
+			}
+			match call.answers.recv_timeout(Duration::from_millis(250)) {
+				Ok(true) => return Answer::Yes,
+				Ok(false) => return Answer::No,
+				Err(RecvTimeoutError::Disconnected) => return Answer::Cancelled,
+				Err(RecvTimeoutError::Timeout) if Instant::now() >= deadline => return Answer::Timeout,
+				Err(RecvTimeoutError::Timeout) => {}
+			}
+		}
 	}
 }
 
-#[cfg(unix)]
-fn tty_ask(text: &str, timeout: Duration) -> Answer {
-	use std::io::{Read, Write};
-	use std::os::fd::AsRawFd;
-	let Ok(mut tty) = std::fs::OpenOptions::new().read(true).write(true).open("/dev/tty") else {
-		return Answer::NoTerminal;
-	};
-	if write!(tty, "\n{text} [y/N] ").and_then(|_| tty.flush()).is_err() {
-		return Answer::NoTerminal;
-	}
-	let deadline = std::time::Instant::now() + timeout;
-	let mut line = Vec::new();
-	loop {
-		let left = deadline.saturating_duration_since(std::time::Instant::now());
-		if left.is_zero() {
-			let _ = writeln!(tty, "(no answer: refused)");
-			return Answer::Timeout;
-		}
-		let mut fds = libc::pollfd {
-			fd: tty.as_raw_fd(),
-			events: libc::POLLIN,
-			revents: 0,
-		};
-		// SAFETY: one valid pollfd, a bounded timeout.
-		let n = unsafe { libc::poll(&mut fds, 1, left.as_millis().min(1000) as i32) };
-		if n < 0 {
-			return Answer::NoTerminal;
-		}
-		if n == 0 {
-			continue;
-		}
-		let mut b = [0u8; 1];
-		match tty.read(&mut b) {
-			Ok(0) | Err(_) => return Answer::NoTerminal,
-			Ok(_) if b[0] == b'\n' => break,
-			Ok(_) => line.push(b[0]),
-		}
-		if line.len() > 64 {
-			break;
-		}
-	}
-	if is_yes(&String::from_utf8_lossy(&line)) {
-		Answer::Yes
-	} else {
-		Answer::No
-	}
-}
-
-#[cfg(not(unix))]
-fn tty_ask(_text: &str, _timeout: Duration) -> Answer {
-	Answer::NoTerminal
-}
-
-/// A prompter with fixed answers, for tests and for runs that must never prompt.
+/// A prompter with a fixed answer, for tests.
 pub struct Fixed(pub Answer);
 
 impl Prompter for Fixed {
-	fn ask(&self, _text: &str) -> Answer {
+	fn ask(&self, _call: &Call, _text: &str) -> Answer {
 		self.0
 	}
 }

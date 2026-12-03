@@ -52,6 +52,7 @@ fn bash(ctx: &Ctx, args: Value, cancel_after: Option<Duration>) -> (String, Resu
 			args,
 			cancel,
 			data: drx,
+			answers: channel().1,
 			out: Out(tx),
 		},
 	);

@@ -171,15 +171,17 @@ fn messages_refuse_unknown_keys_and_types() {
 	}
 	let ev = FromDoer::Event {
 		id: "c".into(),
-		kind: "waiting".into(),
+		kind: "ask".into(),
 		stream: None,
-		data: None,
-		reason: Some("confirm".into()),
+		data: Some("Read w/a?".into()),
+		reason: None,
 	};
-	assert_eq!(
-		serde_json::to_string(&ev).unwrap(),
-		r#"{"t":"event","id":"c","kind":"waiting","reason":"confirm"}"#
-	);
+	assert_eq!(serde_json::to_string(&ev).unwrap(), r#"{"t":"event","id":"c","kind":"ask","data":"Read w/a?"}"#);
+	assert!(matches!(
+		serde_json::from_str::<FromYena>(r#"{"t":"answer","id":"c","yes":true}"#).unwrap(),
+		FromYena::Answer { yes: true, .. }
+	));
+	assert!(serde_json::from_str::<FromYena>(r#"{"t":"answer","id":"c","yes":"y"}"#).is_err());
 	assert_eq!(serde_json::to_string(&FromDoer::Rekey {}).unwrap(), REKEY_TEXT);
 }
 

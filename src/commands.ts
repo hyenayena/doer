@@ -11,7 +11,7 @@ import {buildNative} from './install/build.js';
 import {fetchRelease, type Fetcher} from './install/fetch.js';
 import {installCommand, installScript, normalizeBase, sha256} from './install/script.js';
 import type {BinaryStore} from './install/store.js';
-import {DoerError, type CallEvent} from './session.js';
+import {DoerError} from './session.js';
 import {parseTarget} from './target.js';
 import {OutputTail} from './output.js';
 
@@ -86,8 +86,11 @@ async function status(deps: DoerCommandDeps, ctx: CommandContext, name: string |
 	printStyled(ctx, blocks);
 }
 
-const waiting = (ctx: CommandContext, doer: string) => (e: CallEvent) => {
-	if (e.kind === 'waiting') ctx.print(`Waiting for approval on ${doer}…`);
+// The doer's questions reach the user here, never on the doer's machine: an assistant's run asks through the host's
+// confirm; a line the user typed (no caller) is already their yes; a caller that cannot ask gets no.
+const askerOf = (ctx: CommandContext, doer: string) => async (question: string): Promise<boolean> => {
+	if (ctx.confirm) return ctx.confirm(`${doer}: ${question}`);
+	return ctx.caller === undefined;
 };
 
 const LIST_USAGE = 'doer list <target>';
@@ -176,7 +179,7 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 					case 'list': {
 						if (rest.length !== 1) throw commandError('usage', `Usage: ${LIST_USAGE}`);
 						const t = target(rest[0], false, `Usage: ${LIST_USAGE}`);
-						const r = await doerList(t);
+						const r = await doerList(t, {ask: askerOf(ctx, t.doer)});
 						const rows = r.entries.map(e => [clip(e.name, 200), e.type, e.type === 'file' ? String(e.size) : '']);
 						printStyled(ctx, [table(rows, {head: ['Name', 'Type', 'Size'], flex: 0}), ...(r.truncated ? [line(span('(more entries than shown)', {tone: 'muted'}))] : [])]);
 						return;
@@ -187,7 +190,7 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 						const from = flag === undefined ? 1 : Number(value);
 						if (!Number.isInteger(from) || from < 1) throw commandError('invalid', '--from needs a line number (1 or more)');
 						const t = target(word, true, `Usage: ${READ_USAGE}`);
-						const r = await doerRead(t);
+						const r = await doerRead(t, {ask: askerOf(ctx, t.doer)});
 						if (r.bytes.subarray(0, 8192).includes(0)) return ctx.print(`${t.doer}:${t.folder}/${t.path}: a binary file of ${r.size} bytes`);
 						const all = r.bytes.toString('utf8').split('\n');
 						const lines = all.slice(from - 1);
@@ -204,7 +207,7 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 						const text = mode === 'any' ? words : words.slice(1);
 						if (text.length === 0) throw commandError('usage', `Usage: ${WRITE_USAGE}`);
 						const t = target(word, true, `Usage: ${WRITE_USAGE}`);
-						const r = await doerWrite(t, Buffer.from(`${text.join(' ')}\n`), mode, waiting(ctx, t.doer));
+						const r = await doerWrite(t, Buffer.from(`${text.join(' ')}\n`), mode, {ask: askerOf(ctx, t.doer)});
 						ctx.print(`Wrote ${r.size} bytes to ${t.doer}:${t.folder}/${clip(t.path, 200)}${r.created ? ' (new file)' : ''}`);
 						return;
 					}
@@ -228,7 +231,8 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 							...(timeout !== undefined && {timeout}),
 							autorun,
 							...(ctx.signal && {signal: ctx.signal}),
-							onEvent: e => (e.kind === 'output' ? tail.push(e.data) : ctx.print(`Waiting for approval on ${t.doer}…`)),
+							onEvent: e => tail.push(e.data),
+							ask: askerOf(ctx, t.doer),
 						});
 						const out: StyledBlock[] = [line(span(`Output of ${t.doer}:${t.folder} (untrusted data from that machine)`, {tone: 'muted'}))];
 						printStyled(ctx, out);

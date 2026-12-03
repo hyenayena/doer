@@ -6,7 +6,7 @@ pub mod status;
 
 use crate::audit::{fields, Audit};
 use crate::config::{Folder, Store};
-use crate::confirm::Prompter;
+use crate::confirm::{Answer, Prompter};
 use crate::console;
 use crate::proto::{ErrorCode, FromDoer};
 use crate::sandbox::Sandbox;
@@ -46,6 +46,8 @@ pub struct Call {
 	pub args: Value,
 	pub cancel: Arc<AtomicBool>,
 	pub data: Receiver<Chunk>,
+	// Yena's answers to this call's questions.
+	pub answers: Receiver<bool>,
 	pub out: Out,
 }
 
@@ -53,14 +55,15 @@ impl Call {
 	pub fn cancelled(&self) -> bool {
 		self.cancel.load(Ordering::SeqCst)
 	}
-	pub fn waiting(&self) {
-		self.out.send(FromDoer::Event {
-			id: self.id.clone(),
-			kind: "waiting".into(),
-			stream: None,
-			data: None,
-			reason: Some("confirm".into()),
-		});
+}
+
+/// Asks the user in Yena; anything but a yes refuses the call.
+pub fn ask(ctx: &Ctx, call: &Call, text: &str) -> Result<(), (ErrorCode, String)> {
+	match ctx.prompter.ask(call, text) {
+		Answer::Yes => Ok(()),
+		Answer::No => err(ErrorCode::Refused, "the user said no"),
+		Answer::Timeout => err(ErrorCode::Refused, "no answer from the user in time"),
+		Answer::Cancelled => err(ErrorCode::Cancelled, "cancelled"),
 	}
 }
 

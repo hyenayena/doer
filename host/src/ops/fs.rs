@@ -1,7 +1,7 @@
 //! list, read and write inside an allowed folder, after the path rules, the rules files and (for write) the autorun guard.
 
-use super::{args, err, folder, Call, Ctx, OpResult};
-use crate::confirm::{clean, Answer};
+use super::{args, ask, err, folder, Call, Ctx, OpResult};
+use crate::confirm::clean;
 use crate::guard::autorun::is_autorun;
 use crate::limits::{CHUNK_MAX, LIST_MAX, READ_MAX, WRITE_MAX};
 use crate::paths::{check_rel, resolve, Access};
@@ -43,17 +43,6 @@ fn root_of(ctx: &Ctx, name: &str) -> Result<PathBuf, (ErrorCode, String)> {
 	fs::canonicalize(&f.path).map_err(|_| (ErrorCode::NotFound, "the allowed folder is gone".into()))
 }
 
-fn ask(ctx: &Ctx, call: &Call, text: &str) -> Result<(), (ErrorCode, String)> {
-	call.waiting();
-	match ctx.prompter.ask(text) {
-		Answer::Yes => Ok(()),
-		Answer::Busy => err(ErrorCode::Busy, "too many questions are waiting on the machine"),
-		Answer::Timeout => err(ErrorCode::Refused, "no answer on the machine in time"),
-		Answer::NoTerminal => err(ErrorCode::Refused, "the doer has no terminal to ask in"),
-		Answer::No => err(ErrorCode::Refused, "the person at the machine said no"),
-	}
-}
-
 fn read_rules(
 	ctx: &Ctx,
 	call: &Call,
@@ -70,7 +59,7 @@ fn read_rules(
 			ctx,
 			call,
 			&format!(
-				"Yena wants to read {}/{} (ask read in .yenarules). Allow?",
+				"Read {}/{}? .yenarules asks first (ask read).",
 				clean(folder_name, 64),
 				clean(rel, 200)
 			),
@@ -269,7 +258,7 @@ pub fn write(ctx: &Ctx, call: &Call) -> OpResult {
 			ctx,
 			call,
 			&format!(
-				"Yena wants to write {}/{} (ask write in .yenarules). Allow?",
+				"Write {}/{}? .yenarules asks first (ask write).",
 				clean(&a.folder, 64),
 				clean(&a.path, 200)
 			),
@@ -281,7 +270,7 @@ pub fn write(ctx: &Ctx, call: &Call) -> OpResult {
 			ctx,
 			call,
 			&format!(
-				"Yena wants to write {}/{} (an autorun file). Allow?",
+				"Write {}/{}? It is an autorun file, run by builds or tools.",
 				clean(&a.folder, 64),
 				clean(&a.path, 200)
 			),
