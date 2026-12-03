@@ -192,16 +192,15 @@ fn run() -> Result<i32, String> {
 	let url = c.server.as_ref().map(|s| s.url.clone()).unwrap_or_default();
 	let on = console::err_colors();
 	let folders = c.folders.iter().map(|f| f.name.as_str()).collect::<Vec<_>>().join(", ");
-	let side = [
-		format!("{} {}  {} {url}", paint(BOLD, "yena-doer", on), paint(DIM, crate::VERSION, on), paint(DIM, "→", on)),
-		format!(
-			"{} {bash}  {} {}",
-			paint(DIM, "bash", on),
-			paint(DIM, "folders", on),
-			if folders.is_empty() { paint(YELLOW, "none: yena-doer allow <dir>", on) } else { paint(BOLD, &folders, on) }
-		),
-	];
-	eprintln!("{}\n", console::with_paw(&side, on));
+	eprintln!(
+		"{} {}  {} {url}\n{} {bash}  {} {}\n",
+		paint(&format!("{BOLD};{}", console::GOLD), "YENA-DOER", on),
+		paint(DIM, crate::VERSION, on),
+		paint(DIM, "→", on),
+		paint(DIM, "bash", on),
+		paint(DIM, "folders", on),
+		if folders.is_empty() { paint(YELLOW, "none: yena-doer allow <dir>", on) } else { paint(BOLD, &folders, on) }
+	);
 	Ok(reconnect::run(&mut WsDialer, ctx, &key, None))
 }
 
