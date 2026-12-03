@@ -11,7 +11,7 @@ The wire format is in `../protocol/README.md`; the yena side is the `doer` modul
 1. `yena-doer pair ws://<yena-host>` (or `wss://…` behind TLS; the path defaults to `/doer`). It prints a pairing code, single use and valid 10 minutes, or as long as `--ttl` says (`30m`, `12h`, `7d`; 1 minute to 7 days). Until the code is used or expires, `pair` shows the same code again, so a restart does not make you paste a new one; `--new` makes a fresh code (the old one stops working, since yena then waits for the new one).
 2. In yena, yourself (an assistant is refused): `account add <name> --kind doer`, `account secret <name> code` and paste the code; once, `account grant doer`.
 3. The doer prints `Paired. Fingerprint: <six words>`; compare them with `doer status <name>` in yena. Different words: `account remove <name>` in yena, `yena-doer unpair`, pair again.
-4. `yena-doer allow ~/src/web` (optionally `--name <n>`, `--net`, `--confirm`). The doer keeps running after pairing; later start it with `yena-doer run`.
+4. `yena-doer allow ~/src/web` (optionally `--name <n>`, `--net`, `--confirm`). The doer keeps running after pairing; later start it with `yena-doer` (the same as `yena-doer run`; `yena-doer help`, `--help` or `-h` prints the commands).
 
 Commands: `pair <url> [--ttl <time>] [--new]`, `run`, `allow <dir> [--name <n>] [--net] [--confirm]`, `disallow <name>`, `folders`, `status`, `unpair` (forgets the server and makes a new doer key, so the old pairing is useless), `audit [--tail <n>]`, `--version`, `help`.
 Exit codes: 0 ok, 1 error, 2 usage, 3 yena refused this doer (removed, or yena's key changed: pair again).

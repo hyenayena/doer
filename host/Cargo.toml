@@ -1,6 +1,6 @@
 [package]
 name = "yena-doer"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 rust-version = "1.82"
 description = "The doer on the user's machine: connects out to yena and runs list, read, write and sandboxed bash in allowed folders"

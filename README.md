@@ -7,7 +7,7 @@ This module is the yena side: the endpoint `ws://<host>/doer` on the web module'
 1. On the machine: `yena-doer pair ws://<yena-host>` (or `wss://…` behind a TLS proxy). It prints a `YD1-…` code, single use, valid 10 minutes or as long as `--ttl` says (up to 7 days; yena accepts an expiry at most 7 days and a minute ahead, `LIMITS.codeAheadSecs`); running `pair` again shows the same code until it is used or expires (`--new` for a fresh one).
 2. In yena: `account add <name> --kind doer`, `account secret <name> code` and paste it; once, `account grant doer`.
 3. Both sides show the same six words: `Paired. Fingerprint: …` on the machine, `doer status <name>` here. Different words: `account remove <name>`, `yena-doer unpair`, pair again.
-4. On the machine: `yena-doer allow <dir>` (`--net`, `--confirm` as needed). The doer keeps running; later `yena-doer run`.
+4. On the machine: `yena-doer allow <dir>` (`--net`, `--confirm` as needed). The doer keeps running; later just `yena-doer` (the same as `yena-doer run`).
 
 ## Commands (`help doer`)
 - `doer status [doer]` (safe): the server, every doer account (connected, disconnected, pairing, not paired, disabled), version, platform, folders; with a name also the fingerprint, the pinned host and the bash sandbox.

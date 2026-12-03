@@ -15,12 +15,12 @@ use std::sync::Arc;
 
 pub const EXIT_USAGE: i32 = 2;
 
-const USAGE: &str = "Usage: yena-doer <command>
+const USAGE: &str = "Usage: yena-doer [command]   (no command: run)
   pair <ws://host|wss://host> [--ttl <time>] [--new]
                                 pair with a yena server (prints a code to paste into yena);
                                 the same code again until it expires (--new: a fresh one);
                                 --ttl: how long a new code lives, 1m to 7d (default 10m)
-  run                           stay connected to the paired yena
+  run                           stay connected to the paired yena (the default)
   allow <dir> [--name <n>] [--net] [--confirm]
                                 let yena work in a folder (--net: bash may use the network;
                                 --confirm: ask here before every bash command)
@@ -65,7 +65,7 @@ pub fn main(args: Vec<String>) -> i32 {
 			Ok(EXIT_OK)
 		}
 		["pair", url, rest @ ..] => pair_cmd(url, rest),
-		["run"] => run(),
+		[] | ["run"] => run(),
 		["allow", dir, rest @ ..] => allow_cmd(dir, rest),
 		["disallow", name] => disallow(name),
 		["folders"] => folders(),
