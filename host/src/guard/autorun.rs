@@ -139,6 +139,13 @@ fn walk(root: &Path, mut visit: impl FnMut(&str, &Path, &fs::Metadata) -> bool) 
 	false
 }
 
+/// What a walk leaves out and does not enter: secret names and paths a `.yenarules` closes for reading. `take` and
+/// `compare` must skip the same paths, or what one never saw looks new to the other.
+fn hidden(root: &Path, rel: &str, path: &Path, m: &fs::Metadata) -> bool {
+	let name = rel.rsplit('/').next().unwrap_or("");
+	is_secret_name(name) || verdict(root, path, m.is_dir()).read == Level::Deny
+}
+
 impl Snapshot {
 	/// `store` is a private dir outside every sandbox-writable path; copies of autorun files up to 1 MiB go there.
 	pub fn take(root: &Path, store: &Path) -> Snapshot {
@@ -155,16 +162,11 @@ impl Snapshot {
 		let mut copies = 0usize;
 		s.truncated = walk(root, |rel, path, m| {
 			let segs: Vec<&str> = rel.split('/').collect();
-			let name = segs.last().copied().unwrap_or("");
-			if is_secret_name(name) {
+			if hidden(root, rel, path, m) {
 				s.masks.push(path.to_path_buf());
 				return false;
 			}
 			let v = verdict(root, path, m.is_dir());
-			if v.read == Level::Deny {
-				s.masks.push(path.to_path_buf());
-				return false;
-			}
 			if is_write_protected(&segs) || v.write != Level::Free {
 				s.write_denies.push(path.to_path_buf());
 			}
@@ -200,30 +202,40 @@ impl Snapshot {
 			.collect()
 	}
 
-	/// Autorun paths that are new, changed or gone since the snapshot (relative, sorted).
+	/// Autorun paths that are changed or gone since the snapshot, plus new ones when the snapshot saw the whole folder
+	/// (a cut walk cannot tell a new file from one it never reached). Relative, sorted.
 	pub fn compare(&self) -> Vec<String> {
 		let before = self.known();
-		let mut changed = vec![];
-		walk(&self.root, |rel, path, _m| {
-			if is_autorun(rel) {
-				match (before.get(rel), seen(path)) {
-					(Some((b, _)), Some(now)) if b.dir && now.dir => {}
-					(Some((b, _)), Some(now)) if *b == now => {}
-					_ => changed.push(rel.to_string()),
+		let mut changed: Vec<String> = before
+			.iter()
+			.filter(|(rel, (b, _))| match seen(&self.root.join(rel)) {
+				Some(now) => !(b.dir && now.dir) && *b != now,
+				None => true,
+			})
+			.map(|(rel, _)| rel.clone())
+			.collect();
+		if !self.truncated {
+			let mut new = vec![];
+			let cut = walk(&self.root, |rel, path, m| {
+				if hidden(&self.root, rel, path, m) {
+					return false;
 				}
-			}
-			true
-		});
-		for rel in before.keys() {
-			if !self.root.join(rel).exists() && !changed.contains(rel) {
-				changed.push(rel.clone());
+				if is_autorun(rel) && !before.contains_key(rel) {
+					new.push(rel.to_string());
+				}
+				true
+			});
+			if !cut {
+				changed.extend(new);
 			}
 		}
 		changed.sort();
+		changed.dedup();
 		changed
 	}
 
-	/// Puts autorun files back: copies restored, new files and folders removed. False when something could not be restored.
+	/// Puts autorun files back: copies restored, new files removed, new folders removed only once empty (never with what
+	/// is inside). False when something could not be restored.
 	pub fn revert(&self, changed: &[String]) -> bool {
 		let before = self.known();
 		let mut ok = true;
@@ -238,12 +250,9 @@ impl Snapshot {
 				Some((b, None)) if b.dir => {}
 				Some(_) => ok = false,
 				None => {
-					let gone = if path.is_dir() {
-						fs::remove_dir_all(&path)
-					} else {
-						fs::remove_file(&path)
-					};
-					ok &= gone.is_ok() || !path.exists();
+					let Ok(m) = fs::symlink_metadata(&path) else { continue };
+					let gone = if m.is_dir() { fs::remove_dir(&path) } else { fs::remove_file(&path) };
+					ok &= gone.is_ok();
 				}
 			}
 		}

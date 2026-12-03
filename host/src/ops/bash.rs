@@ -137,7 +137,8 @@ pub fn bash(ctx: &Ctx, call: &Call) -> OpResult {
 	let mut out = result?;
 	let changed = snap.compare();
 	if !changed.is_empty() {
-		let reverted = if autorun { false } else { snap.revert(&changed) };
+		// Seatbelt already refuses autorun writes, so what changed there was changed by something else: never undo it.
+		let reverted = if autorun || ctx.sandbox.name() == "seatbelt" { false } else { snap.revert(&changed) };
 		let shown: Vec<_> = changed.iter().take(AUTORUN_CHANGED_MAX).collect();
 		out["autorun"] = json!({"changed": shown, "reverted": reverted});
 	}

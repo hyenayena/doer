@@ -171,3 +171,39 @@ fn a_snapshot_reverts_changed_new_and_deleted_autorun_files() {
 		"other files are not touched"
 	);
 }
+
+#[test]
+fn a_snapshot_never_sees_closed_folders_as_new_and_never_deletes_folders() {
+	let t = TempDir::new("snap-closed");
+	let root = t.path().join("p");
+	t.put("p/.yenarules", "[deny read]\n.tools\n");
+	t.put("p/.tools/idf/CMakeLists.txt", "x");
+	t.put("p/.tools/idf/.github/workflows/a.yml", "x");
+	t.put("p/.github/workflows/ci.yml", "x");
+	let snap = Snapshot::take(&root, &t.path().join("store"));
+	assert_eq!(snap.compare(), Vec::<String>::new(), "a closed folder is skipped both times");
+	t.put("p/.github/new/b.yml", "new");
+	t.put("p/.github/new/keep.txt", "not autorun? still inside an autorun dir");
+	let changed = snap.compare();
+	assert_eq!(changed, [".github/new", ".github/new/b.yml", ".github/new/keep.txt"]);
+	snap.revert(&changed);
+	assert!(root.join(".github/workflows/ci.yml").exists(), "the old workflow stays");
+	assert!(root.join(".tools/idf/CMakeLists.txt").exists() && root.join(".tools/idf/.github/workflows/a.yml").exists());
+}
+
+#[test]
+fn a_cut_snapshot_reports_no_new_files_and_deletes_nothing() {
+	let t = TempDir::new("snap-cut");
+	let root = t.path().join("p");
+	for i in 0..20_050 {
+		t.put(&format!("p/many/{i}/f"), "");
+	}
+	t.put("p/Makefile", "all:");
+	let snap = Snapshot::take(&root, &t.path().join("store"));
+	assert!(snap.truncated);
+	t.put("p/zz/CMakeLists.txt", "x");
+	let changed = snap.compare();
+	assert!(!changed.contains(&"zz/CMakeLists.txt".to_string()), "{changed:?}");
+	snap.revert(&changed);
+	assert!(root.join("zz/CMakeLists.txt").exists());
+}
