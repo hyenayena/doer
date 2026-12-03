@@ -67,9 +67,11 @@ pub fn uid() -> u32 {
 #[cfg(unix)]
 pub fn single(dir: &std::path::Path) -> Result<std::fs::File, String> {
 	use std::io::{Read, Seek, Write};
+	use std::os::unix::fs::OpenOptionsExt;
 	use std::os::unix::io::AsRawFd;
 	std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
 	let mut f = std::fs::OpenOptions::new()
+		.mode(0o600)
 		.read(true)
 		.write(true)
 		.create(true)
