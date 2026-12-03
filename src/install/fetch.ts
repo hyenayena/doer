@@ -27,16 +27,16 @@ export async function fetchRelease(store: BinaryStore, version: string, get: Fet
 	if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('A version is x.y.z');
 	const tag = `v${version}`;
 	const sums = await get(`${RELEASES}/${tag}/SHA256SUMS`);
-	if (!sums.ok) throw new Error(sums.status === 404 ? `There is no release ${tag} of yena-doer yet (tag it in the doer repository; its CI builds the release)` : `SHA256SUMS: HTTP ${sums.status}`);
+	if (!sums.ok) throw new Error(sums.status === 404 ? `There is no release ${tag} of yenadoer yet (tag it in the doer repository; its CI builds the release)` : `SHA256SUMS: HTTP ${sums.status}`);
 	const wanted = new Map<string, string>();
 	for (const line of (await sums.bytes()).toString('utf8').split('\n')) {
-		const m = /^([0-9a-f]{64}) [ *]yena-doer-(v\d+\.\d+\.\d+)-([a-z0-9_-]+)$/.exec(line.trim());
+		const m = /^([0-9a-f]{64}) [ *]yenadoer-(v\d+\.\d+\.\d+)-([a-z0-9_-]+)$/.exec(line.trim());
 		if (m && m[2] === tag && isTarget(m[3])) wanted.set(m[3] as string, m[1] as string);
 	}
-	if (wanted.size === 0) throw new Error(`The ${tag} release lists no yena-doer for ${TARGETS.join(', ')}`);
+	if (wanted.size === 0) throw new Error(`The ${tag} release lists no yenadoer for ${TARGETS.join(', ')}`);
 	const added: BinaryInfo[] = [];
 	for (const [target, sum] of wanted) {
-		const r = await get(`${RELEASES}/${tag}/yena-doer-${tag}-${target}`);
+		const r = await get(`${RELEASES}/${tag}/yenadoer-${tag}-${target}`);
 		if (!r.ok) throw new Error(`${target}: HTTP ${r.status}`);
 		const bytes = await r.bytes();
 		if (createHash('sha256').update(bytes).digest('hex') !== sum) throw new Error(`${target}: the download does not match SHA256SUMS`);

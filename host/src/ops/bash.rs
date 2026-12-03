@@ -37,7 +37,7 @@ struct BashArgs {
 
 fn private_tmp() -> PathBuf {
 	let base = std::fs::canonicalize(std::env::temp_dir()).unwrap_or_else(|_| std::env::temp_dir());
-	base.join(format!("yena-doer-{}", crate::platform::uid()))
+	base.join(format!("yenadoer-{}", crate::platform::uid()))
 }
 
 /// Takes the next text chunk of at most 8 KiB from `buf`, cut on a UTF-8 boundary; a trailing partial character waits

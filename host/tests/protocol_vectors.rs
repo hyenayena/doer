@@ -3,9 +3,9 @@
 
 use serde_json::{json, Value};
 use snow::Builder;
-use yena_doer::code::{encode, Pairing};
-use yena_doer::fingerprint::fingerprint;
-use yena_doer::noise::{hello, prologue, CONNECT, MODE_CONNECT, MODE_PAIR, PAIR, REKEY_TEXT};
+use yenadoer::code::{encode, Pairing};
+use yenadoer::fingerprint::fingerprint;
+use yenadoer::noise::{hello, prologue, CONNECT, MODE_CONNECT, MODE_PAIR, PAIR, REKEY_TEXT};
 
 const FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../protocol/vectors.json");
 
@@ -148,7 +148,7 @@ fn generate() -> Value {
 		payload.extend_from_slice(&[0u8; 76]);
 		payload.push(1);
 		payload.push(b'x');
-		format!("YD1-{}", yena_doer::code::base32_encode(&payload))
+		format!("YD1-{}", yenadoer::code::base32_encode(&payload))
 	};
 	let http = encode(&Pairing {
 		host: "http://yena.example.com/doer".into(),

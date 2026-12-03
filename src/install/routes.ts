@@ -40,14 +40,14 @@ export function registerInstallRoutes(store: BinaryStore, log: Logger, limiter: 
 			const target = req.rest[0];
 			if (req.rest.length !== 1 || !isTarget(target)) return {status: 404, body: 'Not found'};
 			const bytes = store.read(target);
-			if (!bytes) return {status: 404, body: 'yena has no yena-doer for this system yet'};
+			if (!bytes) return {status: 404, body: 'yena has no yenadoer for this system yet'};
 			const v = limiter.admit(req.remote ?? 'unknown', 'binary', bytes.length);
 			if (!v.ok) {
 				log.info('doer download limited', {kind: 'binary', target});
 				return tooMany(v);
 			}
 			log.info('doer binary served', {target});
-			return {status: 200, type: 'application/octet-stream', body: bytes, headers: {'Content-Disposition': 'attachment; filename="yena-doer"'}};
+			return {status: 200, type: 'application/octet-stream', body: bytes, headers: {'Content-Disposition': 'attachment; filename="yenadoer"'}};
 		},
 	});
 }

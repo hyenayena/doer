@@ -44,18 +44,18 @@ fn jitter(secs: u64) -> Duration {
 pub fn pair<D: Dialer>(d: &mut D, ctx: Arc<Ctx>, key: &Key, p: &Pairing) -> i32 {
 	loop {
 		if now_secs() >= u64::from(p.expires) {
-			say("The pairing code expired; run yena-doer pair again.");
+			say("The pairing code expired; run yenadoer pair again.");
 			return EXIT_ERROR;
 		}
 		match d.session(&p.host, ctx.clone(), key, Mode::Pair(p.clone())) {
 			Outcome::Paired { fingerprint } => {
 				let on = crate::console::err_colors();
 				say(&format!("{} Fingerprint: {}", crate::console::paint(&format!("{};{}", crate::console::BOLD, crate::console::GREEN), "Paired.", on), crate::console::paint(crate::console::BOLD, &fingerprint, on)));
-				say("Compare these words with \"doer status\" in Yena. Then allow a folder: yena-doer allow <dir>");
+				say("Compare these words with \"doer status\" in Yena. Then allow a folder: yenadoer allow <dir>");
 				return EXIT_OK;
 			}
 			Outcome::Rejected => {
-				say("Yena refused the pairing (a different code or key). Run yena-doer pair again.");
+				say("Yena refused the pairing (a different code or key). Run yenadoer pair again.");
 				return EXIT_REJECTED;
 			}
 			_ => d.sleep(POLL),
@@ -79,7 +79,7 @@ pub fn run<D: Dialer>(d: &mut D, ctx: Arc<Ctx>, key: &Key, max_sessions: Option<
 			}
 		};
 		let Some(server) = cfg.server else {
-			say("This doer is not paired. Run: yena-doer pair <url>");
+			say("This doer is not paired. Run: yenadoer pair <url>");
 			return EXIT_ERROR;
 		};
 		let Some(pin) = unhex::<32>(&server.pin) else {
@@ -93,7 +93,7 @@ pub fn run<D: Dialer>(d: &mut D, ctx: Arc<Ctx>, key: &Key, max_sessions: Option<
 			Outcome::Rejected => {
 				refused += 1;
 				if refused >= 3 {
-					say("Yena did not accept this doer (removed, or Yena's key changed). Pair again: yena-doer pair <url>");
+					say("Yena did not accept this doer (removed, or Yena's key changed). Pair again: yenadoer pair <url>");
 					return EXIT_REJECTED;
 				}
 			}

@@ -1,6 +1,6 @@
 mod common;
 use common::TempDir;
-use yena_doer::rules::{parse, verdict, Level};
+use yenadoer::rules::{parse, verdict, Level};
 
 fn levels(t: &TempDir, rel: &str, is_dir: bool) -> String {
 	let v = verdict(t.path(), &t.path().join(rel), is_dir);

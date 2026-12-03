@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 pub const PAIR: &str = "Noise_XXpsk3_25519_ChaChaPoly_SHA256";
 pub const CONNECT: &str = "Noise_IK_25519_ChaChaPoly_SHA256";
-pub const PROLOGUE_PREFIX: &[u8] = b"yena-doer/1\n";
+pub const PROLOGUE_PREFIX: &[u8] = b"yenadoer/1\n";
 pub const HELLO_MAGIC: &[u8; 4] = b"YDO1";
 pub const MODE_PAIR: u8 = 1;
 pub const MODE_CONNECT: u8 = 2;

@@ -1,9 +1,9 @@
 mod common;
 use common::TempDir;
 use std::path::PathBuf;
-use yena_doer::config::{allow, AllowContext, Config, Store};
-use yena_doer::paths::{check_rel, resolve, Access};
-use yena_doer::proto::ErrorCode;
+use yenadoer::config::{allow, AllowContext, Config, Store};
+use yenadoer::paths::{check_rel, resolve, Access};
+use yenadoer::proto::ErrorCode;
 
 #[cfg(unix)]
 fn mode(p: &std::path::Path) -> u32 {
@@ -57,7 +57,7 @@ fn allow_refuses_home_its_parents_system_and_secret_dirs_and_overlap() {
 	std::fs::create_dir_all(&proj).unwrap();
 	std::fs::create_dir_all(home.join(".ssh/keys")).unwrap();
 	std::fs::create_dir_all(home.join("work/secrets/x")).unwrap();
-	let conf = home.join(".config/yena-doer");
+	let conf = home.join(".config/yenadoer");
 	std::fs::create_dir_all(&conf).unwrap();
 	let protected = vec![conf.clone()];
 	let ctx = AllowContext {

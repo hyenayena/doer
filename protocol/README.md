@@ -1,6 +1,6 @@
-# yena-doer protocol v1
+# yenadoer protocol v1
 
-The contract between `yena-doer` (the program on the user's machine, `host/`) and the `doer` module on the yena server (`src/`).
+The contract between `yenadoer` (the program on the user's machine, `host/`) and the `doer` module on the yena server (`src/`).
 This file is normative; `vectors.json` holds byte-exact test vectors that both sides check (`host/tests/protocol_vectors.rs` generates it, and its normal test fails when the file drifts from the code).
 Neither side changes this folder alone.
 
@@ -14,7 +14,7 @@ Neither side changes this folder alone.
 
 ## Hello (clear, first binary message from the doer, within 5 s)
 - Bytes `59 44 4F 31` (`YDO1`), then the mode: `0x01` (pair) followed by the 8-byte pairing id, or `0x02` (connect). Anything else: close 1002.
-- Prologue of the Noise handshake: ASCII `yena-doer/1\n` followed by the hello bytes, so the hello is authenticated.
+- Prologue of the Noise handshake: ASCII `yenadoer/1\n` followed by the hello bytes, so the hello is authenticated.
 
 ## Handshakes
 - Pair: `Noise_XXpsk3_25519_ChaChaPoly_SHA256`, the doer is the initiator, the PSK comes from the pairing code. yena looks the pairing id up among pending codes; an unknown id closes with 4004 (`unknown pairing`) and does not count as a failure (the doer polls every 10 s while it waits). After message 3 yena checks that the doer's static key equals the key in the code.
@@ -26,12 +26,12 @@ Neither side changes this folder alone.
 - Rekey: a side sends `{"t":"rekey"}` as the last message under its current send key, then applies Noise `Rekey()` to its send cipher; the receiver applies `Rekey()` to its receive cipher right after decrypting that message. Each side rekeys its send direction every 4096 messages or 10 minutes, whichever comes first.
 
 ## Fingerprint
-SHA-256(`"yena-doer fingerprint v1\0"` || yena static public || doer static public), the first 6 bytes, each an index into `words.txt`, joined by spaces.
+SHA-256(`"yenadoer fingerprint v1\0"` || yena static public || doer static public), the first 6 bytes, each an index into `words.txt`, joined by spaces.
 `words.txt` is the even column of the PGP word list (two-syllable words, `aardvark` … `zulu`), lowercase; source: Wikipedia, "PGP word list".
 
 ## Pairing code
 - Payload: `0x01` (version) | doer static public (32) | PSK (32) | pairing id (8) | expiry, unix seconds, u32 big-endian (4) | URL length (1) | URL (UTF-8, 1..200 bytes, normalized as below).
-- Checksum: the first 4 bytes of SHA-256(`"yena-doer code v1\0"` || payload).
+- Checksum: the first 4 bytes of SHA-256(`"yenadoer code v1\0"` || payload).
 - Code: `YD1-` + Crockford base32 (alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ`, uppercase, no padding, big-endian bits, the last group zero-padded) of payload || checksum, in groups of 8 joined by `-`.
 - Parsing: the prefix `YD1-` (any case), then drop spaces and `-`, uppercase, map `O` to `0` and `I`/`L` to `1`; refuse other characters, non-zero padding bits, a bad checksum, a version other than 1, a malformed length or a URL that does not normalize to itself.
 - URL normalization: scheme `ws` or `wss` (lowercase), a host (lowercased with its port), no user info, query, fragment, backslash or whitespace; the path is `/doer` when empty or `/`; at most 200 bytes.

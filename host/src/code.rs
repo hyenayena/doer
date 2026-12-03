@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 
 pub const PREFIX: &str = "YD1-";
 const VERSION: u8 = 1;
-const DOMAIN: &[u8] = b"yena-doer code v1\0";
+const DOMAIN: &[u8] = b"yenadoer code v1\0";
 const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 pub const HOST_MAX: usize = 200;
 pub const DEFAULT_PATH: &str = "/doer";
@@ -131,7 +131,7 @@ pub fn parse(code: &str) -> Result<Pairing, String> {
 		.get(..PREFIX.len())
 		.filter(|p| p.eq_ignore_ascii_case(PREFIX))
 		.map(|_| &code[PREFIX.len()..])
-		.ok_or("not a yena-doer pairing code (YD1-…)")?;
+		.ok_or("not a yenadoer pairing code (YD1-…)")?;
 	let compact: String = body.chars().filter(|c| *c != '-' && *c != ' ').collect();
 	let bytes = base32_decode(&compact)?;
 	if bytes.len() < 83 {

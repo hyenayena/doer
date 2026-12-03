@@ -3,7 +3,7 @@ mod common;
 use common::TempDir;
 use std::path::PathBuf;
 use std::process::Command;
-use yena_doer::sandbox::{CommandSpec, Sandbox};
+use yenadoer::sandbox::{CommandSpec, Sandbox};
 
 fn spec(t: &TempDir, command: &str) -> CommandSpec {
 	let home = t.path().join("home");

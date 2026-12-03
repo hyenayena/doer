@@ -60,7 +60,7 @@ async function status(deps: DoerCommandDeps, ctx: CommandContext, name: string |
 	const shown = name === undefined ? list : list.filter(a => a.name === name);
 	if (name !== undefined && shown.length === 0) throw commandError('not-found', `There is no doer account "${clip(name, 32)}"`);
 	if (shown.length === 0) {
-		blocks.push(line(span('No doers yet. On a machine: yena-doer pair ws://<this host>; then here: account add <name> --kind doer', {tone: 'muted'})));
+		blocks.push(line(span('No doers yet. On a machine: yenadoer pair ws://<this host>; then here: account add <name> --kind doer', {tone: 'muted'})));
 		return printStyled(ctx, blocks);
 	}
 	const live = liveSessions();
@@ -144,14 +144,14 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 			{
 				name: 'install',
 				usage: 'doer install [--url <address>]',
-				description: 'Print the one line that installs yena-doer on a machine (it picks the build for that system)',
+				description: 'Print the one line that installs yenadoer on a machine (it picks the build for that system)',
 				agent: 'safe',
 				options: [{name: '--url', value: '<address>', description: "yena's address as that machine reaches it (default: this machine's, http://127.0.0.1)"}],
 			},
 			{
 				name: 'binaries',
 				usage: 'doer binaries [<action>] [<version>]',
-				description: 'The yena-doer programs yena hands out; fetch them from a release or build this machine\'s',
+				description: 'The yenadoer programs yena hands out; fetch them from a release or build this machine\'s',
 				agent: 'confirm',
 				args: [
 					{name: 'action', description: 'fetch: download a release from GitHub (checked against its SHA256SUMS); build: cargo build for this Linux'},
@@ -246,10 +246,10 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 							throw commandError('invalid', (e as Error).message);
 						}
 						const list = deps.binaries.list();
-						if (list.length === 0) throw commandError('failed', 'yena has no yena-doer programs to hand out yet: doer binaries fetch (from a release) or doer binaries build (this Linux)');
+						if (list.length === 0) throw commandError('failed', 'yena has no yenadoer programs to hand out yet: doer binaries fetch (from a release) or doer binaries build (this Linux)');
 						ctx.print(`On the machine, as your own user (systems: ${list.map(b => b.target).join(', ')}):`);
 						ctx.print(installCommand(base, sha256(installScript(base, list))));
-						printStyled(ctx, [line(span('The line checks the installer against this hash, and the installer checks the program; a changed download installs nothing. Then: yena-doer pair, account add <name> --kind doer, account secret <name> code.', {tone: 'muted'}))]);
+						printStyled(ctx, [line(span('The line checks the installer against this hash, and the installer checks the program; a changed download installs nothing. Then: yenadoer pair, account add <name> --kind doer, account secret <name> code.', {tone: 'muted'}))]);
 						return;
 					}
 					case 'binaries': {
@@ -260,19 +260,19 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 						if (action === 'fetch') {
 							const v = version ?? hostVersion(deps.moduleDir);
 							const added = await fetchRelease(store, v, ...(deps.fetcher ? [deps.fetcher] : []));
-							ctx.print(`Fetched yena-doer ${v}: ${added.map(b => b.target).join(', ')}`);
+							ctx.print(`Fetched yenadoer ${v}: ${added.map(b => b.target).join(', ')}`);
 							return;
 						}
 						if (action === 'build') {
 							if (version !== undefined || !deps.moduleDir) throw commandError('usage', 'Usage: doer binaries build');
-							ctx.print('Building yena-doer with cargo (a few minutes the first time)…');
+							ctx.print('Building yenadoer with cargo (a few minutes the first time)…');
 							const b = await (deps.build ?? buildNative)(store, deps.moduleDir, ctx.signal);
-							ctx.print(`Built yena-doer ${b.version} for ${b.target} (${(b.size / 1024 / 1024).toFixed(1)} MiB)`);
+							ctx.print(`Built yenadoer ${b.version} for ${b.target} (${(b.size / 1024 / 1024).toFixed(1)} MiB)`);
 							return;
 						}
 						if (action !== undefined) throw commandError('usage', 'Usage: doer binaries [fetch [<version>] | build]');
 						const list = store.list();
-						if (list.length === 0) return ctx.print('No yena-doer programs yet: doer binaries fetch (a release) or doer binaries build (this Linux)');
+						if (list.length === 0) return ctx.print('No yenadoer programs yet: doer binaries fetch (a release) or doer binaries build (this Linux)');
 						printStyled(ctx, [table(list.map(b => [b.target, b.version, b.source, `${(b.size / 1024 / 1024).toFixed(1)} MiB`, b.sha256.slice(0, 16)]), {head: ['System', 'Version', 'From', 'Size', 'SHA-256'], flex: 0})]);
 						return;
 					}
@@ -281,7 +281,7 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 						if (ctx.signal) throw commandError('failed', '"doer rotate-key" is only for you to run in the console, never for an assistant');
 						const cleared = await deps.accounts.rotateServerKey();
 						for (const s of liveSessions().values()) s.close(4001, 'server key rotated');
-						ctx.print(`New server key. ${cleared} doer pairing${cleared === 1 ? '' : 's'} cleared: pair each doer again (yena-doer pair on the machine, account secret <name> code here).`);
+						ctx.print(`New server key. ${cleared} doer pairing${cleared === 1 ? '' : 's'} cleared: pair each doer again (yenadoer pair on the machine, account secret <name> code here).`);
 						return;
 					}
 					default:

@@ -1,4 +1,4 @@
-//! The yena-doer command line (hand-parsed): pair, run, allow, disallow, folders, status, unpair, audit.
+//! The yenadoer command line (hand-parsed): pair, run, allow, disallow, folders, status, unpair, audit.
 
 use crate::audit::{now_secs, Audit};
 use crate::code::{encode, normalize_url, Pairing};
@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 pub const EXIT_USAGE: i32 = 2;
 
-const USAGE: &str = "Usage: yena-doer [command]   (no command: run)
+const USAGE: &str = "Usage: yenadoer [command]   (no command: run)
   pair <ws://host|wss://host> [--ttl <time>] [--new]
                                 pair with a Yena server (prints a code to paste into Yena);
                                 the same code again until it expires (--new: a fresh one);
@@ -33,8 +33,8 @@ const USAGE: &str = "Usage: yena-doer [command]   (no command: run)
   --version, help";
 
 fn stores() -> Result<(Store, Option<PathBuf>), String> {
-	let dir = platform::config_dir().ok_or("no home folder to keep the config in")?;
-	Ok((Store::new(dir), platform::state_dir()))
+	let dir = platform::moved(platform::config_dir()).ok_or("no home folder to keep the config in")?;
+	Ok((Store::new(dir), platform::moved(platform::state_dir())))
 }
 
 pub fn sandbox() -> Sandbox {
@@ -52,13 +52,13 @@ fn ctx(store: Store, state: Option<PathBuf>) -> Arc<Ctx> {
 
 pub fn main(args: Vec<String>) -> i32 {
 	if platform::is_root() {
-		eprintln!("yena-doer does not run as root");
+		eprintln!("yenadoer does not run as root");
 		return EXIT_ERROR;
 	}
 	let words: Vec<&str> = args.iter().map(String::as_str).collect();
 	let result = match words.as_slice() {
 		["--version"] | ["-V"] => {
-			println!("yena-doer {}", crate::VERSION);
+			println!("yenadoer {}", crate::VERSION);
 			Ok(EXIT_OK)
 		}
 		["help"] | ["--help"] | ["-h"] => {
@@ -80,7 +80,7 @@ pub fn main(args: Vec<String>) -> i32 {
 		}
 	};
 	result.unwrap_or_else(|e| {
-		eprintln!("{} {e}", paint(&format!("{BOLD};{RED}"), "yena-doer:", console::err_colors()));
+		eprintln!("{} {e}", paint(&format!("{BOLD};{RED}"), "yenadoer:", console::err_colors()));
 		EXIT_ERROR
 	})
 }
@@ -140,6 +140,7 @@ fn pair(url: &str, ttl: Option<u32>, fresh: bool) -> Result<i32, String> {
 	let url = normalize_url(url)?;
 	let (store, state) = stores()?;
 	let _lock = platform::single(&store.dir)?;
+	console::title();
 	let key = store.key_or_new()?;
 	let mut c = store.load()?;
 	let now = now_secs();
@@ -184,7 +185,8 @@ fn pair(url: &str, ttl: Option<u32>, fresh: bool) -> Result<i32, String> {
 fn run() -> Result<i32, String> {
 	let (store, state) = stores()?;
 	let _lock = platform::single(&store.dir)?;
-	let key = store.key()?.ok_or("this doer has no key yet; pair first: yena-doer pair <url>")?;
+	console::title();
+	let key = store.key()?.ok_or("this doer has no key yet; pair first: yenadoer pair <url>")?;
 	let c = store.load()?;
 	let ctx = ctx(store, state);
 	let bash = match &ctx.sandbox {
@@ -196,12 +198,12 @@ fn run() -> Result<i32, String> {
 	let folders = c.folders.iter().map(|f| f.name.as_str()).collect::<Vec<_>>().join(", ");
 	eprintln!(
 		"{} {} {} {url}\n{} {bash} {} {}\n",
-		paint(&format!("{BOLD};{}", console::GOLD), "YENA-DOER", on),
+		paint(&format!("{BOLD};{}", console::GOLD), "YENADOER", on),
 		paint(DIM, crate::VERSION, on),
 		paint(DIM, "→", on),
 		paint(DIM, "bash", on),
 		paint(DIM, "folders", on),
-		if folders.is_empty() { paint(YELLOW, "none: yena-doer allow <dir>", on) } else { paint(BOLD, &folders, on) }
+		if folders.is_empty() { paint(YELLOW, "none: yenadoer allow <dir>", on) } else { paint(BOLD, &folders, on) }
 	);
 	Ok(reconnect::run(&mut WsDialer, ctx, &key, None))
 }
@@ -255,7 +257,7 @@ fn folders() -> Result<i32, String> {
 	let (store, _) = stores()?;
 	let c = store.load()?;
 	if c.folders.is_empty() {
-		println!("No allowed folders. Add one: yena-doer allow <dir>");
+		println!("No allowed folders. Add one: yenadoer allow <dir>");
 	}
 	for f in &c.folders {
 		println!(
@@ -281,8 +283,8 @@ fn status() -> Result<i32, String> {
 			println!("Paired with {}\nFingerprint: {words}", s.url);
 		}
 		_ if c.pending.is_some() => match &c.pending {
-			Some(p) if now_secs() < u64::from(p.expires) => println!("Pairing pending: the code is valid for {} more (yena-doer pair shows it again)", left(p.expires, now_secs())),
-			_ => println!("Pairing pending, but the code expired: run yena-doer pair again"),
+			Some(p) if now_secs() < u64::from(p.expires) => println!("Pairing pending: the code is valid for {} more (yenadoer pair shows it again)", left(p.expires, now_secs())),
+			_ => println!("Pairing pending, but the code expired: run yenadoer pair again"),
 		},
 		_ => println!("Not paired"),
 	}

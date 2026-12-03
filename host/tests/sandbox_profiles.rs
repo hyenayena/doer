@@ -1,6 +1,6 @@
 use std::path::PathBuf;
-use yena_doer::guard::autorun::is_autorun;
-use yena_doer::sandbox::{bwrap, seatbelt, CommandSpec};
+use yenadoer::guard::autorun::is_autorun;
+use yenadoer::sandbox::{bwrap, seatbelt, CommandSpec};
 
 fn spec() -> CommandSpec {
 	CommandSpec {

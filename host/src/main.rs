@@ -1,3 +1,3 @@
 fn main() {
-	std::process::exit(yena_doer::cli::main(std::env::args().skip(1).collect()));
+	std::process::exit(yenadoer::cli::main(std::env::args().skip(1).collect()));
 }

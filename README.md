@@ -1,13 +1,13 @@
 # doer
 
-Doers on your own machines. A doer (`yena-doer`, in `host/`) runs on a Mac, laptop or Linux box, connects out to yena, and lets yena read and write files and run sandboxed commands (listing is `bash ls`) in folders you allowed on that machine. Doers never talk to each other; yena is the hub.
+Doers on your own machines. A doer (`yenadoer`, in `host/`) runs on a Mac, laptop or Linux box, connects out to yena, and lets yena read and write files and run sandboxed commands (listing is `bash ls`) in folders you allowed on that machine. Doers never talk to each other; yena is the hub.
 This module is the yena side: the endpoint `ws://<host>/doer` on the web module's server (port 80, Noise-encrypted; it is not behind the page sign-in), the sessions, and the `doer` command. The protocol both sides follow is `protocol/README.md`; the program on the machine is described in `host/README.md`.
 
 ## Pairing (only you, never an assistant)
-1. On the machine: `yena-doer pair ws://<yena-host>` (or `wss://…` behind a TLS proxy). It prints a `YD1-…` code, single use, valid 10 minutes or as long as `--ttl` says (up to 7 days; yena accepts an expiry at most 7 days and a minute ahead, `LIMITS.codeAheadSecs`); running `pair` again shows the same code until it is used or expires (`--new` for a fresh one).
+1. On the machine: `yenadoer pair ws://<yena-host>` (or `wss://…` behind a TLS proxy). It prints a `YD1-…` code, single use, valid 10 minutes or as long as `--ttl` says (up to 7 days; yena accepts an expiry at most 7 days and a minute ahead, `LIMITS.codeAheadSecs`); running `pair` again shows the same code until it is used or expires (`--new` for a fresh one).
 2. In yena: `account add <name> --kind doer`, `account secret <name> code` and paste it; once, `account grant doer`.
-3. Both sides show the same six words: `Paired. Fingerprint: …` on the machine, `doer status <name>` here. Different words: `account remove <name>`, `yena-doer unpair`, pair again.
-4. On the machine: `yena-doer allow <dir>` (`--net`, `--confirm` as needed). The doer keeps running; later just `yena-doer` (the same as `yena-doer run`).
+3. Both sides show the same six words: `Paired. Fingerprint: …` on the machine, `doer status <name>` here. Different words: `account remove <name>`, `yenadoer unpair`, pair again.
+4. On the machine: `yenadoer allow <dir>` (`--net`, `--confirm` as needed). The doer keeps running; later just `yenadoer` (the same as `yenadoer run`).
 
 ## Commands (`help doer`)
 - `doer status [doer]` (safe): the server, every doer account (connected, disconnected, pairing, not paired, disabled), version, platform, folders; with a name also the fingerprint, the pinned host and the bash sandbox.
@@ -17,8 +17,8 @@ This module is the yena side: the endpoint `ws://<host>/doer` on the web module'
 - `doer rotate-key` (deny; refused for an assistant): a new server key; every doer pairs again.
 - A target is `doer:folder[/path]`. The doer's questions (`ask` events: `.yenarules` ask rules, autorun files, folders allowed with `--confirm`, `bash --autorun`) are asked in yena, never on the machine: an assistant's run asks the user through the host's `CommandContext.confirm` (always a prompt, auto mode and "always" do not apply); a line the user typed is already their yes; a caller that cannot ask answers no. The ops take an `ask` option for this (`Ask`).
 
-## Installing yena-doer on a machine
-- `doer install [--url <address>]` (safe) prints one line for the machine: it downloads `/doer/install.sh` from yena, checks its SHA-256 against the hash printed in yena's console (trust the console, not the network), and runs it. The installer picks the build from `uname -s`/`uname -m` (macOS or Linux, arm64 or x86_64), downloads `/doer/bin/<target>`, checks the SHA-256 it carries, and installs `~/.local/bin/yena-doer` (`YENA_DOER_DIR` to change it); it refuses root and prints the pairing command. A changed download installs nothing.
+## Installing yenadoer on a machine
+- `doer install [--url <address>]` (safe) prints one line for the machine: it downloads `/doer/install.sh` from yena, checks its SHA-256 against the hash printed in yena's console (trust the console, not the network), and runs it. The installer picks the build from `uname -s`/`uname -m` (macOS or Linux, arm64 or x86_64), downloads `/doer/bin/<target>`, checks the SHA-256 it carries, and installs `~/.local/bin/yenadoer` (`YENADOER_DIR` to change it); it refuses root and prints the pairing command. A changed download installs nothing.
 - `doer binaries` (confirm) lists what yena hands out; `doer binaries fetch [<x.y.z>]` downloads a GitHub release (each file checked against the release's `SHA256SUMS` and its ELF or Mach-O header); `doer binaries build` builds this machine's Linux target with cargo, static (`+crt-static` with an explicit `--target`, so it runs on any Linux of that architecture). Files live in `<data>/bin` (0600) with their hashes in `bin.json`; a file changed on disk is not served.
 - `/doer/install.sh` and `/doer/bin/<target>` are public GET routes (web `public`), since `curl` has no browser sign-in and the files are public anyway; integrity comes from the hashes. Limits against floods (429 with `Retry-After`): per IP 30 installers and 6 programs in 10 minutes, and for everyone 60 programs and 1 GiB per hour (on a Mac, Docker shows every client as one gateway address, so the global caps are the ones that bite).
 

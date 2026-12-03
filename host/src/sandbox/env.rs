@@ -15,7 +15,7 @@ pub fn apply(cmd: &mut Command, tmp: &Path) {
 	cmd.env("TERM", "dumb")
 		.env("SHELL", "/bin/sh")
 		.env("TMPDIR", tmp)
-		.env("YENA_DOER", "1");
+		.env("YENADOER", "1");
 	cmd.env("XDG_CACHE_HOME", tmp.join("cache"))
 		.env("PIP_CACHE_DIR", tmp.join("pip"))
 		.env("npm_config_cache", tmp.join("npm"));

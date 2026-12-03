@@ -1,8 +1,8 @@
 mod common;
 use common::TempDir;
 use serde_json::json;
-use yena_doer::audit::{fields, Audit};
-use yena_doer::confirm::clean;
+use yenadoer::audit::{fields, Audit};
+use yenadoer::confirm::clean;
 
 #[test]
 fn prompt_text_is_cleaned() {
@@ -38,8 +38,8 @@ fn the_audit_log_rotates_and_keeps_three_files() {
 
 #[test]
 fn pair_ttl_takes_a_minute_to_seven_days_and_a_pending_code_is_reused_until_it_expires() {
-	use yena_doer::cli::{left, parse_ttl, reusable};
-	use yena_doer::config::Pending;
+	use yenadoer::cli::{left, parse_ttl, reusable};
+	use yenadoer::config::Pending;
 	assert_eq!(parse_ttl("10m"), Ok(600));
 	assert_eq!(parse_ttl("12h"), Ok(43_200));
 	assert_eq!(parse_ttl("7d"), Ok(604_800));
@@ -57,7 +57,7 @@ fn pair_ttl_takes_a_minute_to_seven_days_and_a_pending_code_is_reused_until_it_e
 
 #[test]
 fn console_lines_are_short_and_skip_status() {
-	use yena_doer::console::call_line;
+	use yenadoer::console::call_line;
 	let body = |l: Option<String>| l.map(|l| l.split_once(' ').unwrap().1.to_string());
 	assert_eq!(call_line("status", "", "", "ok", 0, false), None);
 	assert_eq!(body(call_line("read", "Projects", "yena/README.md", "ok", 12, false)).as_deref(), Some("read Projects/yena/README.md"));
@@ -70,7 +70,7 @@ fn console_lines_are_short_and_skip_status() {
 
 #[test]
 fn console_colours_only_when_asked() {
-	use yena_doer::console::{call_line, paint};
+	use yenadoer::console::{call_line, paint};
 	assert_eq!(paint("1", "x", false), "x");
 	assert_eq!(paint("1", "x", true), "\x1b[1mx\x1b[0m");
 	let l = call_line("bash", "P", "ls", "denied", 0, true).unwrap();
@@ -82,9 +82,9 @@ fn questions_go_to_yena_and_wait_for_its_answer() {
 	use std::sync::atomic::AtomicBool;
 	use std::sync::mpsc::{channel, sync_channel};
 	use std::sync::Arc;
-	use yena_doer::confirm::{Answer, Prompter, YenaPrompter};
-	use yena_doer::ops::{Call, Out};
-	use yena_doer::proto::FromDoer;
+	use yenadoer::confirm::{Answer, Prompter, YenaPrompter};
+	use yenadoer::ops::{Call, Out};
+	use yenadoer::proto::FromDoer;
 	let make = || {
 		let (tx, rx) = sync_channel(8);
 		let (atx, arx) = channel();
@@ -110,9 +110,9 @@ fn questions_go_to_yena_and_wait_for_its_answer() {
 #[test]
 fn only_one_doer_runs_per_config() {
 	let t = TempDir::new("lock");
-	let first = yena_doer::platform::single(t.path()).unwrap();
-	let e = yena_doer::platform::single(t.path()).unwrap_err();
+	let first = yenadoer::platform::single(t.path()).unwrap();
+	let e = yenadoer::platform::single(t.path()).unwrap_err();
 	assert!(e.contains("already running") && e.contains(&format!("pid {}", std::process::id())), "{e}");
 	drop(first);
-	assert!(yena_doer::platform::single(t.path()).is_ok(), "the lock goes with its holder");
+	assert!(yenadoer::platform::single(t.path()).is_ok(), "the lock goes with its holder");
 }

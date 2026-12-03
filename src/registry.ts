@@ -76,7 +76,7 @@ export async function sessionOf(name: string): Promise<DoerSession> {
 		s?.close(4001, 'disabled');
 		throw new DoerError('denied', `the doer account "${name}" is disabled`);
 	}
-	if (!s || s.closed) throw new DoerError('disconnected', `${name} is not connected; start yena-doer run on that machine`);
+	if (!s || s.closed) throw new DoerError('disconnected', `${name} is not connected; start yenadoer run on that machine`);
 	return s;
 }
 

@@ -5,7 +5,7 @@ description: Work on the user's own machines through yena's doers - list, read a
 
 # Using doers
 
-A doer is `yena-doer` on one of the user's machines, connected to yena. It reaches only folders the user allowed on that machine, and commands there run in a sandbox (no network unless the folder allows it).
+A doer is `yenadoer` on one of the user's machines, connected to yena. It reaches only folders the user allowed on that machine, and commands there run in a sandbox (no network unless the folder allows it).
 
 ## Commands (console tools: `mcp__yena__run_command`)
 - `doer status` lists the doers, whether they are connected and their folders; `doer status <doer>` adds the sandbox and limits. Start here.
@@ -18,4 +18,4 @@ A doer is `yena-doer` on one of the user's machines, connected to yena. It reach
 - `denied` means a path rule (secret names, `.yenarules`, outside the folder): ask the user, do not work around it. `refused` means the person at the machine said no or was not there.
 - Autorun files (package.json, Makefile, CI folders, shell rc files…) need `--autorun` and a yes on the machine; ask the user first.
 - Pairing, accounts and `doer rotate-key` are the user's alone: explain the steps (`modules/doer/README.md`), never run them.
-- A doer that is not connected: ask the user to run `yena-doer run` on that machine.
+- A doer that is not connected: ask the user to run `yenadoer run` on that machine.

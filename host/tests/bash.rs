@@ -6,13 +6,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, sync_channel};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use yena_doer::audit::Audit;
-use yena_doer::config::{Config, Folder, Store};
-use yena_doer::confirm::{Answer, Fixed};
-use yena_doer::guard::autorun::Snapshot;
-use yena_doer::ops::{run, Call, Ctx, Out};
-use yena_doer::proto::{ErrorCode, FromDoer};
-use yena_doer::sandbox::Sandbox;
+use yenadoer::audit::Audit;
+use yenadoer::config::{Config, Folder, Store};
+use yenadoer::confirm::{Answer, Fixed};
+use yenadoer::guard::autorun::Snapshot;
+use yenadoer::ops::{run, Call, Ctx, Out};
+use yenadoer::proto::{ErrorCode, FromDoer};
+use yenadoer::sandbox::Sandbox;
 
 fn setup(t: &TempDir, confirm: bool, answer: Answer) -> Ctx {
 	std::fs::create_dir_all(t.path().join("work")).unwrap();

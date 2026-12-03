@@ -2,11 +2,11 @@ use serde_json::Value;
 use snow::Builder;
 use std::collections::HashSet;
 use std::time::Duration;
-use yena_doer::code::{encode, normalize_url, parse, Pairing};
-use yena_doer::fingerprint::{fingerprint, words};
-use yena_doer::noise::{self, Transport, TransportError, REKEY_TEXT};
-use yena_doer::proto::{FromDoer, FromYena};
-use yena_doer::scan::{scan_text, StreamScanner};
+use yenadoer::code::{encode, normalize_url, parse, Pairing};
+use yenadoer::fingerprint::{fingerprint, words};
+use yenadoer::noise::{self, Transport, TransportError, REKEY_TEXT};
+use yenadoer::proto::{FromDoer, FromYena};
+use yenadoer::scan::{scan_text, StreamScanner};
 
 fn vectors() -> Value {
 	serde_json::from_str(include_str!("../../protocol/vectors.json")).unwrap()

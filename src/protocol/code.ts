@@ -3,7 +3,7 @@ import {LIMITS} from '../limits.js';
 
 export const PREFIX = 'YD1-';
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-const DOMAIN = Buffer.from('yena-doer code v1\0', 'binary');
+const DOMAIN = Buffer.from('yenadoer code v1\0', 'binary');
 const HOST_MAX = 200;
 const DEFAULT_PATH = '/doer';
 
@@ -51,7 +51,7 @@ export function normalizeUrl(url: string): string {
 /** Parses a pasted code (format of protocol/README.md); throws with a short reason. */
 export function parseCode(code: string): Pairing {
 	const t = code.trim();
-	if (t.slice(0, PREFIX.length).toUpperCase() !== PREFIX) throw new Error('not a yena-doer pairing code (YD1-…)');
+	if (t.slice(0, PREFIX.length).toUpperCase() !== PREFIX) throw new Error('not a yenadoer pairing code (YD1-…)');
 	const bytes = base32Decode(t.slice(PREFIX.length).replace(/[- ]/g, ''));
 	if (bytes.length < 83) throw new Error('the code is too short');
 	const payload = bytes.subarray(0, bytes.length - 4);

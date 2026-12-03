@@ -2,7 +2,7 @@
 
 use sha2::{Digest, Sha256};
 
-const DOMAIN: &[u8] = b"yena-doer fingerprint v1\0";
+const DOMAIN: &[u8] = b"yenadoer fingerprint v1\0";
 const WORDS: &str = include_str!("../../protocol/words.txt");
 
 pub fn words() -> Vec<&'static str> {

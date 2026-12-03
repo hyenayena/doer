@@ -1,8 +1,8 @@
 #![cfg(target_os = "linux")]
 mod common;
 use common::TempDir;
-use yena_doer::guard::autorun::Snapshot;
-use yena_doer::sandbox::{detect, CommandSpec, Sandbox};
+use yenadoer::guard::autorun::Snapshot;
+use yenadoer::sandbox::{detect, CommandSpec, Sandbox};
 
 fn sandbox() -> Option<Sandbox> {
 	match detect() {

@@ -5,13 +5,13 @@ import path from 'node:path';
 import type {BinaryInfo, BinaryStore} from './store.js';
 import {nativeLinuxTarget} from './targets.js';
 
-/** Builds yena-doer for the container's own Linux target with cargo (in the image since AGENT-12) and stores it. */
+/** Builds yenadoer for the container's own Linux target with cargo (in the image since AGENT-12) and stores it. */
 export async function buildNative(store: BinaryStore, moduleDir: string, signal?: AbortSignal): Promise<BinaryInfo> {
 	const target = nativeLinuxTarget();
-	if (!target) throw new Error(`No yena-doer target for this machine (${process.arch})`);
+	if (!target) throw new Error(`No yenadoer target for this machine (${process.arch})`);
 	const manifest = path.join(moduleDir, 'host', 'Cargo.toml');
 	const version = /^version\s*=\s*"([^"]+)"/m.exec(readFileSync(manifest, 'utf8'))?.[1] ?? '0.0.0';
-	const out = mkdtempSync(path.join(tmpdir(), 'yena-doer-build-'));
+	const out = mkdtempSync(path.join(tmpdir(), 'yenadoer-build-'));
 	try {
 		const run = (args: string[], env: NodeJS.ProcessEnv = process.env): Promise<string> =>
 			new Promise((resolve, reject) => {
@@ -25,7 +25,7 @@ export async function buildNative(store: BinaryStore, moduleDir: string, signal?
 		// Static, so the program runs on any Linux of that architecture. An explicit --target keeps RUSTFLAGS off the
 		// proc macros, which cannot be built static on musl.
 		await run(['cargo', 'build', '--release', '--locked', '--target', triple, '--manifest-path', manifest], {...process.env, CARGO_TARGET_DIR: out, CARGO_TERM_COLOR: 'never', RUSTFLAGS: '-C target-feature=+crt-static'});
-		return store.add(target, readFileSync(path.join(out, triple, 'release', 'yena-doer')), {version, source: 'build'});
+		return store.add(target, readFileSync(path.join(out, triple, 'release', 'yenadoer')), {version, source: 'build'});
 	} finally {
 		rmSync(out, {recursive: true, force: true});
 	}

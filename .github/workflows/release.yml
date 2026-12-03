@@ -35,7 +35,7 @@ jobs:
         run: |
           ext=""; [ "${{ runner.os }}" = Windows ] && ext=".exe"
           mkdir -p ../dist
-          cp "target/${{ matrix.target }}/release/yena-doer$ext" "../dist/yena-doer-${GITHUB_REF_NAME}-${{ matrix.target }}$ext"
+          cp "target/${{ matrix.target }}/release/yenadoer$ext" "../dist/yenadoer-${GITHUB_REF_NAME}-${{ matrix.target }}$ext"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.target }}
@@ -51,7 +51,7 @@ jobs:
           path: dist
           merge-multiple: true
       - name: checksums
-        run: cd dist && sha256sum yena-doer-* > SHA256SUMS
+        run: cd dist && sha256sum yenadoer-* > SHA256SUMS
       - name: release
         env:
           GH_TOKEN: ${{ github.token }}

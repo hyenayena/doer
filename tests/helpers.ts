@@ -31,7 +31,7 @@ export function encodeCode(p: {doerPub: Buffer; psk: Buffer; id: Buffer; expires
 	exp.writeUInt32BE(p.expires);
 	const host = Buffer.from(p.host);
 	const payload = Buffer.concat([Buffer.from([1]), p.doerPub, p.psk, p.id, exp, Buffer.from([host.length]), host]);
-	const sum = createHash('sha256').update('yena-doer code v1\0').update(payload).digest().subarray(0, 4);
+	const sum = createHash('sha256').update('yenadoer code v1\0').update(payload).digest().subarray(0, 4);
 	return `YD1-${base32(Buffer.concat([payload, sum])).match(/.{1,8}/g)!.join('-')}`;
 }
 

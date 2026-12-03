@@ -7,7 +7,7 @@ pub struct TempDir(pub PathBuf);
 impl TempDir {
 	pub fn new(tag: &str) -> TempDir {
 		let base = fs::canonicalize(std::env::temp_dir()).unwrap();
-		let dir = base.join(format!("yena-doer-test-{tag}-{}", yena_doer::fsutil::random_hex(6)));
+		let dir = base.join(format!("yenadoer-test-{tag}-{}", yenadoer::fsutil::random_hex(6)));
 		fs::create_dir_all(&dir).unwrap();
 		TempDir(dir)
 	}

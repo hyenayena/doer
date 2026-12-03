@@ -6,15 +6,15 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::Arc;
 use std::time::Duration;
 use tungstenite::{Message, WebSocket};
-use yena_doer::audit::Audit;
-use yena_doer::code::Pairing;
-use yena_doer::config::{hex, Config, Folder, Key, Store};
-use yena_doer::confirm::{Answer, Fixed};
-use yena_doer::noise::{self, Transport};
-use yena_doer::ops::Ctx;
-use yena_doer::reconnect::{self, Dialer, EXIT_REJECTED};
-use yena_doer::sandbox::Sandbox;
-use yena_doer::session::{self, Mode, Outcome};
+use yenadoer::audit::Audit;
+use yenadoer::code::Pairing;
+use yenadoer::config::{hex, Config, Folder, Key, Store};
+use yenadoer::confirm::{Answer, Fixed};
+use yenadoer::noise::{self, Transport};
+use yenadoer::ops::Ctx;
+use yenadoer::reconnect::{self, Dialer, EXIT_REJECTED};
+use yenadoer::sandbox::Sandbox;
+use yenadoer::session::{self, Mode, Outcome};
 
 struct Yena {
 	listener: TcpListener,
@@ -153,13 +153,13 @@ fn pairs_then_connects_and_serves_calls() {
 		}
 		yena.public
 	});
-	let mut ws = yena_doer::ws::connect(&url).unwrap();
+	let mut ws = yenadoer::ws::connect(&url).unwrap();
 	let out = session::run(&mut ws, ctx.clone(), &key, Mode::Pair(pairing));
 	assert!(matches!(out, Outcome::Paired { .. }), "{out:?}");
 	let cfg = ctx.store.load().unwrap();
 	assert!(cfg.pending.is_none());
-	let pin = yena_doer::config::unhex::<32>(&cfg.server.as_ref().unwrap().pin).unwrap();
-	let mut ws = yena_doer::ws::connect(&url).unwrap();
+	let pin = yenadoer::config::unhex::<32>(&cfg.server.as_ref().unwrap().pin).unwrap();
+	let mut ws = yenadoer::ws::connect(&url).unwrap();
 	let out = session::run(&mut ws, ctx.clone(), &key, Mode::Connect { pin });
 	assert!(matches!(out, Outcome::Protocol(_)), "{out:?}");
 	assert_eq!(hex(&server.join().unwrap()), cfg.server.unwrap().pin);
@@ -172,7 +172,7 @@ struct Local;
 
 impl Dialer for Local {
 	fn session(&mut self, url: &str, ctx: Arc<Ctx>, key: &Key, mode: Mode) -> Outcome {
-		match yena_doer::ws::connect(url) {
+		match yenadoer::ws::connect(url) {
 			Ok(mut ws) => session::run(&mut ws, ctx, key, mode),
 			Err(e) => Outcome::Io(e.to_string()),
 		}
@@ -187,7 +187,7 @@ fn three_refusals_in_a_row_end_with_exit_code_3() {
 	let key = ctx.store.key_or_new().unwrap();
 	let yena = Yena::new();
 	let mut c = ctx.store.load().unwrap();
-	c.server = Some(yena_doer::config::Server {
+	c.server = Some(yenadoer::config::Server {
 		url: yena.url(),
 		pin: hex(&noise::generate_keypair().unwrap().1),
 	});
@@ -244,7 +244,7 @@ fn bash_output_with_a_secret_is_blocked_and_never_sent() {
 			}
 		}
 	});
-	let mut ws = yena_doer::ws::connect(&url).unwrap();
+	let mut ws = yenadoer::ws::connect(&url).unwrap();
 	let handle = std::thread::spawn(move || session::run(&mut ws, ctx, &key, Mode::Connect { pin }));
 	let (last, seen) = server.join().unwrap();
 	assert_eq!(last["code"], "blocked", "{seen:?}");

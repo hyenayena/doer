@@ -1,4 +1,4 @@
-/** The release targets of yena-doer that install.sh can pick from `uname -s` / `uname -m`. */
+/** The release targets of yenadoer that install.sh can pick from `uname -s` / `uname -m`. */
 export const TARGETS = ['aarch64-apple-darwin', 'x86_64-apple-darwin', 'aarch64-unknown-linux-musl', 'x86_64-unknown-linux-musl'] as const;
 export type Target = (typeof TARGETS)[number];
 export const isTarget = (v: unknown): v is Target => (TARGETS as readonly unknown[]).includes(v);

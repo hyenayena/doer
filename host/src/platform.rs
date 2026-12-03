@@ -2,7 +2,22 @@
 
 use std::path::PathBuf;
 
-pub const APP: &str = "yena-doer";
+pub const APP: &str = "yenadoer";
+/// The name before 0.4.0; a folder under it moves to APP the first time the new doer starts.
+const OLD_APP: &str = "yena-doer";
+
+/// Moves `<parent>/yena-doer` to `<parent>/yenadoer` when only the old one is there, so allowed folders and the key stay.
+pub fn moved(dir: Option<PathBuf>) -> Option<PathBuf> {
+	let dir = dir?;
+	if !dir.exists() {
+		if let Some(old) = dir.parent().map(|p| p.join(OLD_APP)) {
+			if old.is_dir() {
+				let _ = std::fs::rename(&old, &dir);
+			}
+		}
+	}
+	Some(dir)
+}
 
 pub fn home() -> Option<PathBuf> {
 	let var = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
@@ -83,7 +98,7 @@ pub fn single(dir: &std::path::Path) -> Result<std::fs::File, String> {
 		let _ = f.read_to_string(&mut pid);
 		let pid = pid.trim();
 		let who = if pid.chars().all(|c| c.is_ascii_digit()) && !pid.is_empty() { format!(" (pid {pid})") } else { String::new() };
-		return Err(format!("another yena-doer is already running{who}; two would push each other off Yena"));
+		return Err(format!("another yenadoer is already running{who}; two would push each other off Yena"));
 	}
 	let _ = f.set_len(0);
 	let _ = f.rewind();

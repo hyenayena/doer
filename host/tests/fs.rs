@@ -6,12 +6,12 @@ use sha2::{Digest, Sha256};
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{channel, sync_channel, Receiver};
 use std::sync::Arc;
-use yena_doer::audit::Audit;
-use yena_doer::config::{Config, Folder, Store};
-use yena_doer::confirm::{Answer, Fixed};
-use yena_doer::ops::{run, Call, Chunk, Ctx, Out};
-use yena_doer::proto::{ErrorCode, FromDoer};
-use yena_doer::sandbox::Sandbox;
+use yenadoer::audit::Audit;
+use yenadoer::config::{Config, Folder, Store};
+use yenadoer::confirm::{Answer, Fixed};
+use yenadoer::ops::{run, Call, Chunk, Ctx, Out};
+use yenadoer::proto::{ErrorCode, FromDoer};
+use yenadoer::sandbox::Sandbox;
 
 const B64: base64::engine::GeneralPurpose = base64::engine::general_purpose::STANDARD;
 

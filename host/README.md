@@ -1,25 +1,25 @@
-# yena-doer
+# yenadoer
 
 The program on your machine that lets a yena server work in folders you allow: it connects out to yena, and yena can read and write files there and run commands in a sandbox. Nothing else on the machine is reachable, and doers never talk to each other.
 The wire format is in `../protocol/README.md`; the yena side is the `doer` module (`architecture/doer.md` in yena's md hub).
 
 ## Install
-- A release: download `yena-doer-v<version>-<target>` and `SHA256SUMS` from the GitHub release, check it (`shasum -a 256 -c SHA256SUMS --ignore-missing` on macOS, `sha256sum -c SHA256SUMS --ignore-missing` on Linux, `Get-FileHash` on Windows), make it executable and put it on your `PATH`.
-- From source: `cargo build --release --locked --manifest-path host/Cargo.toml` (Rust through rustup or `brew install rust`); the binary is `host/target/release/yena-doer`.
+- A release: download `yenadoer-v<version>-<target>` and `SHA256SUMS` from the GitHub release, check it (`shasum -a 256 -c SHA256SUMS --ignore-missing` on macOS, `sha256sum -c SHA256SUMS --ignore-missing` on Linux, `Get-FileHash` on Windows), make it executable and put it on your `PATH`.
+- From source: `cargo build --release --locked --manifest-path host/Cargo.toml` (Rust through rustup or `brew install rust`); the binary is `host/target/release/yenadoer`.
 
 ## Use
-1. `yena-doer pair ws://<yena-host>` (or `wss://…` behind TLS; the path defaults to `/doer`). It prints a pairing code, single use and valid 10 minutes, or as long as `--ttl` says (`30m`, `12h`, `7d`; 1 minute to 7 days). Until the code is used or expires, `pair` shows the same code again, so a restart does not make you paste a new one; `--new` makes a fresh code (the old one stops working, since yena then waits for the new one).
+1. `yenadoer pair ws://<yena-host>` (or `wss://…` behind TLS; the path defaults to `/doer`). It prints a pairing code, single use and valid 10 minutes, or as long as `--ttl` says (`30m`, `12h`, `7d`; 1 minute to 7 days). Until the code is used or expires, `pair` shows the same code again, so a restart does not make you paste a new one; `--new` makes a fresh code (the old one stops working, since yena then waits for the new one).
 2. In yena, yourself (an assistant is refused): `account add <name> --kind doer`, `account secret <name> code` and paste the code; once, `account grant doer`.
-3. The doer prints `Paired. Fingerprint: <six words>`; compare them with `doer status <name>` in yena. Different words: `account remove <name>` in yena, `yena-doer unpair`, pair again.
-4. `yena-doer allow ~/src/web` (optionally `--name <n>`, `--net`, `--confirm`). The doer keeps running after pairing; later start it with `yena-doer` (the same as `yena-doer run`; `yena-doer help`, `--help` or `-h` prints the commands).
+3. The doer prints `Paired. Fingerprint: <six words>`; compare them with `doer status <name>` in yena. Different words: `account remove <name>` in yena, `yenadoer unpair`, pair again.
+4. `yenadoer allow ~/src/web` (optionally `--name <n>`, `--net`, `--confirm`). The doer keeps running after pairing; later start it with `yenadoer` (the same as `yenadoer run`; `yenadoer help`, `--help` or `-h` prints the commands).
 
 Commands: `pair <url> [--ttl <time>] [--new]`, `run`, `allow <dir> [--name <n>] [--net] [--confirm]`, `disallow <name>`, `folders`, `status`, `unpair` (forgets the server and makes a new doer key, so the old pairing is useless), `audit [--tail <n>]`, `--version`, `help`.
 Exit codes: 0 ok, 1 error, 2 usage, 3 yena refused this doer (removed, or yena's key changed: pair again).
-The doer refuses to run as root, and only one doer runs per user: a second `yena-doer` (or `pair`) stops with "already running", since two with the same pairing would push each other off Yena.
+The doer refuses to run as root, and only one doer runs per user: a second `yenadoer` (or `pair`) stops with "already running", since two with the same pairing would push each other off Yena.
 
 ## Where it keeps things
-- Config (0700): macOS `~/Library/Application Support/yena-doer`, Linux `${XDG_CONFIG_HOME:-~/.config}/yena-doer`, Windows `%APPDATA%\yena-doer`: `key` (the doer's private key, 0600) `config.json` (0600: the server URL and pinned key, a pending pairing, the folders) and `run.lock` (the running doer's pid; it keeps a second doer from starting).
-- State: macOS `~/Library/Logs/yena-doer`, Linux `${XDG_STATE_HOME:-~/.local/state}/yena-doer`, Windows `%LOCALAPPDATA%\yena-doer`: `audit.log` (one JSON line per event, metadata only, never contents or output; rotated at 10 MiB, 3 kept).
+- Config (0700): macOS `~/Library/Application Support/yenadoer`, Linux `${XDG_CONFIG_HOME:-~/.config}/yenadoer`, Windows `%APPDATA%\yenadoer`: `key` (the doer's private key, 0600) `config.json` (0600: the server URL and pinned key, a pending pairing, the folders) and `run.lock` (the running doer's pid; it keeps a second doer from starting).
+- State: macOS `~/Library/Logs/yenadoer`, Linux `${XDG_STATE_HOME:-~/.local/state}/yenadoer`, Windows `%LOCALAPPDATA%\yenadoer`: `audit.log` (one JSON line per event, metadata only, never contents or output; rotated at 10 MiB, 3 kept).
 - Anything else running as you can read the key and config; that is the same trust as your shell.
 
 ## What yena can do in an allowed folder
@@ -43,4 +43,4 @@ The doer refuses to run as root, and only one doer runs per user: a second `yena
 Every message in both directions is scanned for private keys and well-known token formats; a hit stops that call (`blocked`), and a command whose output hit is killed. It is best effort; the boundary is the sandbox and the path rules.
 
 ## Uninstall
-`yena-doer unpair`, then delete the config and state folders above and the binary; in yena, `account remove <name>`.
+`yenadoer unpair`, then delete the config and state folders above and the binary; in yena, `account remove <name>`.

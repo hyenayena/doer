@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 
-const DOMAIN = Buffer.from('yena-doer fingerprint v1\0', 'binary');
+const DOMAIN = Buffer.from('yenadoer fingerprint v1\0', 'binary');
 let cached: string[] | undefined;
 
 export function words(): string[] {

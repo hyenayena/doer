@@ -44,7 +44,7 @@ test('the store keeps hashes, refuses wrong files and notices a changed file', (
 	assert.equal(store.read('aarch64-apple-darwin')?.length, 4096);
 	assert.throws(() => store.add('x86_64-unknown-linux-musl', fakeProgram('aarch64-apple-darwin'), {version: '0.1.0', source: 'build'}), /ELF/);
 	assert.deepEqual(store.list().map(b => b.target), ['aarch64-apple-darwin']);
-	const file = path.join(root, 'store', 'bin', 'yena-doer-aarch64-apple-darwin');
+	const file = path.join(root, 'store', 'bin', 'yenadoer-aarch64-apple-darwin');
 	require_fs().writeFileSync(file, Buffer.concat([readFileSync(file), Buffer.from('x')]));
 	assert.equal(store.read('aarch64-apple-darwin'), undefined, 'a file changed on disk is not served');
 	assert.equal(info.sha256.length, 64);
@@ -54,8 +54,8 @@ test('a release is fetched only when every file matches its SHA256SUMS', async (
 	const prog = fakeProgram('x86_64-unknown-linux-musl');
 	const sum = createHash('sha256').update(prog).digest('hex');
 	const files: Record<string, Buffer> = {
-		SHA256SUMS: Buffer.from(`${sum}  yena-doer-v0.1.0-x86_64-unknown-linux-musl\n${'0'.repeat(64)}  yena-doer-v0.1.0-x86_64-pc-windows-msvc.exe\n`),
-		'yena-doer-v0.1.0-x86_64-unknown-linux-musl': prog,
+		SHA256SUMS: Buffer.from(`${sum}  yenadoer-v0.1.0-x86_64-unknown-linux-musl\n${'0'.repeat(64)}  yenadoer-v0.1.0-x86_64-pc-windows-msvc.exe\n`),
+		'yenadoer-v0.1.0-x86_64-unknown-linux-musl': prog,
 	};
 	const fake = (overrides: Record<string, Buffer> = {}): Fetcher => async url => {
 		const name = url.split('/').pop() as string;
@@ -64,7 +64,7 @@ test('a release is fetched only when every file matches its SHA256SUMS', async (
 	};
 	const store = new BinaryStore(path.join(root, 'rel'));
 	assert.deepEqual((await fetchRelease(store, '0.1.0', fake())).map(b => b.target), ['x86_64-unknown-linux-musl']);
-	await assert.rejects(fetchRelease(new BinaryStore(path.join(root, 'rel2')), '0.1.0', fake({'yena-doer-v0.1.0-x86_64-unknown-linux-musl': fakeProgram('aarch64-unknown-linux-musl')})), /does not match SHA256SUMS/);
+	await assert.rejects(fetchRelease(new BinaryStore(path.join(root, 'rel2')), '0.1.0', fake({'yenadoer-v0.1.0-x86_64-unknown-linux-musl': fakeProgram('aarch64-unknown-linux-musl')})), /does not match SHA256SUMS/);
 	await assert.rejects(fetchRelease(store, '9.9.9', async () => ({ok: false, status: 404, bytes: async () => Buffer.alloc(0)})), /no release v9.9.9/);
 	await assert.rejects(fetchRelease(store, 'latest', fake()), /x\.y\.z/);
 });
@@ -103,22 +103,22 @@ test('the one line installs the right program for this system, and a changed fil
 		const home = mkdtempSync(path.join(root, 'home-'));
 		const dir = path.join(home, 'bin');
 		const cmd = installCommand(base, sha256(installScript(base, store.list())));
-		const env = {HOME: home, YENA_DOER_DIR: dir, YENA_DOER_INSTALL_AS_ROOT: '1'};
-		const asRoot = await sh(cmd, {HOME: home, YENA_DOER_DIR: dir});
+		const env = {HOME: home, YENADOER_DIR: dir, YENADOER_INSTALL_AS_ROOT: '1'};
+		const asRoot = await sh(cmd, {HOME: home, YENADOER_DIR: dir});
 		if (process.getuid?.() === 0) assert.match(asRoot.out, /not root/, 'refuses root by default');
 		const ok = await sh(cmd, env);
 		assert.equal(ok.code, 0, ok.out);
-		assert.match(ok.out, new RegExp(`Installed .*yena-doer \\(${target}\\)`));
-		assert.match(ok.out, /yena-doer pair ws:\/\/127\.0\.0\.1:\d+/);
-		assert.deepEqual(readFileSync(path.join(dir, 'yena-doer')), store.read(target));
-		rmSync(path.join(dir, 'yena-doer'));
+		assert.match(ok.out, new RegExp(`Installed .*yenadoer \\(${target}\\)`));
+		assert.match(ok.out, /yenadoer pair ws:\/\/127\.0\.0\.1:\d+/);
+		assert.deepEqual(readFileSync(path.join(dir, 'yenadoer')), store.read(target));
+		rmSync(path.join(dir, 'yenadoer'));
 		tamper = true;
 		const bad = await sh(cmd, env);
 		assert.match(bad.out, /does not match its SHA-256/);
-		assert.ok(!existsSync(path.join(dir, 'yena-doer')), 'nothing installed');
+		assert.ok(!existsSync(path.join(dir, 'yenadoer')), 'nothing installed');
 		const wrongScript = await sh(installCommand(base, '0'.repeat(64)), env);
 		assert.match(wrongScript.out, /install failed/);
-		assert.ok(!existsSync(path.join(dir, 'yena-doer')), 'a script that does not match is never run');
+		assert.ok(!existsSync(path.join(dir, 'yenadoer')), 'a script that does not match is never run');
 	} finally {
 		server?.close();
 	}

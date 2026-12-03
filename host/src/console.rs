@@ -47,6 +47,16 @@ pub fn err_colors() -> bool {
 	colors(std::io::stderr().is_terminal())
 }
 
+/// Names the terminal tab while the doer runs (stderr is a terminal only).
+pub fn title() {
+	use std::io::{IsTerminal, Write};
+	if std::io::stderr().is_terminal() {
+		let mut e = std::io::stderr();
+		let _ = write!(e, "\x1b]0;YENADOER\x07");
+		let _ = e.flush();
+	}
+}
+
 pub fn out_colors() -> bool {
 	use std::io::IsTerminal;
 	colors(std::io::stdout().is_terminal())

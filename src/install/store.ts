@@ -7,7 +7,7 @@ export const BINARY_MAX = 64 * 1024 * 1024;
 
 export type BinaryInfo = {target: Target; sha256: string; size: number; version: string; source: 'release' | 'build'; addedAt: string};
 
-/** `<data>/bin`: yena-doer programs yena hands out, with their hashes in bin.json (0600 files in a 0700 folder). */
+/** `<data>/bin`: yenadoer programs yena hands out, with their hashes in bin.json (0600 files in a 0700 folder). */
 export class BinaryStore {
 	readonly #dir: string;
 
@@ -31,7 +31,7 @@ export class BinaryStore {
 		const info = this.list().find(b => b.target === target);
 		if (!info) return undefined;
 		try {
-			const file = path.join(this.#dir, `yena-doer-${target}`);
+			const file = path.join(this.#dir, `yenadoer-${target}`);
 			if (!lstatSync(file).isFile()) return undefined;
 			const bytes = readFileSync(file);
 			return createHash('sha256').update(bytes).digest('hex') === info.sha256 ? bytes : undefined;
@@ -41,7 +41,7 @@ export class BinaryStore {
 	}
 
 	add(target: Target, bytes: Buffer, meta: {version: string; source: 'release' | 'build'}): BinaryInfo {
-		if (bytes.length > BINARY_MAX) throw new Error(`a yena-doer program is at most ${BINARY_MAX / 1024 / 1024} MiB`);
+		if (bytes.length > BINARY_MAX) throw new Error(`a yenadoer program is at most ${BINARY_MAX / 1024 / 1024} MiB`);
 		const bad = checkBinary(target, bytes);
 		if (bad) throw new Error(`${target}: ${bad}`);
 		mkdirSync(this.#dir, {recursive: true, mode: 0o700});
@@ -50,14 +50,14 @@ export class BinaryStore {
 			writeFileSync(tmp, data, {mode: 0o600, flag: 'wx'});
 			renameSync(tmp, path.join(this.#dir, name));
 		};
-		write(`yena-doer-${target}`, bytes);
+		write(`yenadoer-${target}`, bytes);
 		const info: BinaryInfo = {target, sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length, version: meta.version, source: meta.source, addedAt: new Date().toISOString()};
 		write('bin.json', JSON.stringify({v: 1, binaries: [...this.list().filter(b => b.target !== target), info]}));
 		return info;
 	}
 
 	remove(target: Target): void {
-		rmSync(path.join(this.#dir, `yena-doer-${target}`), {force: true});
+		rmSync(path.join(this.#dir, `yenadoer-${target}`), {force: true});
 		mkdirSync(this.#dir, {recursive: true, mode: 0o700});
 		writeFileSync(path.join(this.#dir, 'bin.json'), JSON.stringify({v: 1, binaries: this.list().filter(b => b.target !== target)}), {mode: 0o600});
 	}

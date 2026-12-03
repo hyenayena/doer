@@ -254,7 +254,7 @@ pub fn write(ctx: &Ctx, call: &Call) -> OpResult {
 		)?;
 	}
 	let dir = real.parent().ok_or((ErrorCode::Failed, "no parent".to_string()))?;
-	let tmp = dir.join(format!(".yena-doer-{}.tmp", crate::fsutil::random_hex(6)));
+	let tmp = dir.join(format!(".yenadoer-{}.tmp", crate::fsutil::random_hex(6)));
 	let keep_mode = existing.as_ref().map(mode_of);
 	let res = (|| -> std::io::Result<()> {
 		let mut o = fs::OpenOptions::new();

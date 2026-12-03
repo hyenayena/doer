@@ -1,5 +1,5 @@
 export const MAGIC = Buffer.from('YDO1', 'ascii');
-export const PROLOGUE_PREFIX = Buffer.from('yena-doer/1\n', 'ascii');
+export const PROLOGUE_PREFIX = Buffer.from('yenadoer/1\n', 'ascii');
 export const MODE_PAIR = 1;
 export const MODE_CONNECT = 2;
 
