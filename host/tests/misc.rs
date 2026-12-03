@@ -41,3 +41,22 @@ fn the_audit_log_rotates_and_keeps_three_files() {
 		);
 	}
 }
+
+#[test]
+fn pair_ttl_takes_a_minute_to_seven_days_and_a_pending_code_is_reused_until_it_expires() {
+	use yena_doer::cli::{left, parse_ttl, reusable};
+	use yena_doer::config::Pending;
+	assert_eq!(parse_ttl("10m"), Ok(600));
+	assert_eq!(parse_ttl("12h"), Ok(43_200));
+	assert_eq!(parse_ttl("7d"), Ok(604_800));
+	assert_eq!(parse_ttl("90s"), Ok(90));
+	for bad in ["", "30s", "8d", "10", "m", "1w", "-1h", "99999999999d"] {
+		assert!(parse_ttl(bad).is_err(), "{bad:?}");
+	}
+	let p = Pending { id: "00".repeat(8), psk: "00".repeat(32), expires: 1_000, url: "ws://h/doer".into() };
+	assert!(reusable(&p, "ws://h/doer", 999));
+	assert!(!reusable(&p, "ws://h/doer", 1_000), "expired");
+	assert!(!reusable(&p, "ws://other/doer", 10), "another server");
+	assert_eq!(left(1_000, 400), "10m");
+	assert_eq!(left(200_000, 0), "2d 7h");
+}

@@ -16,7 +16,8 @@ export const LIMITS = {
 	timeoutMax: 1800,
 	scanCarry: 512,
 	codeSkewSecs: 120,
-	codeAheadSecs: 660,
+	// Seven days, the longest `yena-doer pair --ttl`, plus a minute.
+	codeAheadSecs: 7 * 24 * 3600 + 60,
 	sockets: 64,
 	unauthenticated: 16,
 	unauthenticatedPerIp: 4,

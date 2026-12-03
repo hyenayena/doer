@@ -23,5 +23,7 @@ pub const PROMPT_QUEUE: usize = 8;
 pub const OUT_QUEUE: usize = 256;
 pub const SCAN_CARRY: usize = 512;
 pub const CODE_TTL_SECS: u32 = 600;
+// The longest a pairing code may live (`pair --ttl`); yena refuses a code that expires later than this ahead.
+pub const CODE_TTL_MAX_SECS: u32 = 7 * 24 * 3600;
 pub const PATH_MAX: usize = 4096;
 pub const AUTORUN_CHANGED_MAX: usize = 20;

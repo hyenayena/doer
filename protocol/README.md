@@ -35,7 +35,7 @@ SHA-256(`"yena-doer fingerprint v1\0"` || yena static public || doer static publ
 - Code: `YD1-` + Crockford base32 (alphabet `0123456789ABCDEFGHJKMNPQRSTVWXYZ`, uppercase, no padding, big-endian bits, the last group zero-padded) of payload || checksum, in groups of 8 joined by `-`.
 - Parsing: the prefix `YD1-` (any case), then drop spaces and `-`, uppercase, map `O` to `0` and `I`/`L` to `1`; refuse other characters, non-zero padding bits, a bad checksum, a version other than 1, a malformed length or a URL that does not normalize to itself.
 - URL normalization: scheme `ws` or `wss` (lowercase), a host (lowercased with its port), no user info, query, fragment, backslash or whitespace; the path is `/doer` when empty or `/`; at most 200 bytes.
-- Expiry: the doer sets now + 600 s; yena refuses a code whose expiry has passed (2 minutes of clock skew allowed) or lies more than 11 minutes ahead. A code is single use on both sides.
+- Expiry: the doer sets now + 600 s by default, or the `pair --ttl` it was given (1 minute to 7 days); yena refuses a code whose expiry has passed (2 minutes of clock skew allowed) or lies more than 7 days and a minute ahead. A code is single use on both sides; until it expires or is used, `pair` shows the same code again.
 
 ## Application messages
 Unknown keys or `t`, and wrong types, are protocol errors: the receiver closes the session.

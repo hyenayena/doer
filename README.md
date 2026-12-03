@@ -4,7 +4,7 @@ Doers on your own machines. A doer (`yena-doer`, in `host/`) runs on a Mac, lapt
 This module is the yena side: the endpoint `ws://<host>/doer` on the web module's server (port 80, Noise-encrypted; it is not behind the page sign-in), the sessions, and the `doer` command. The protocol both sides follow is `protocol/README.md`; the program on the machine is described in `host/README.md`.
 
 ## Pairing (only you, never an assistant)
-1. On the machine: `yena-doer pair ws://<yena-host>` (or `wss://…` behind a TLS proxy). It prints a `YD1-…` code, valid 10 minutes, single use.
+1. On the machine: `yena-doer pair ws://<yena-host>` (or `wss://…` behind a TLS proxy). It prints a `YD1-…` code, single use, valid 10 minutes or as long as `--ttl` says (up to 7 days; yena accepts an expiry at most 7 days and a minute ahead, `LIMITS.codeAheadSecs`); running `pair` again shows the same code until it is used or expires (`--new` for a fresh one).
 2. In yena: `account add <name> --kind doer`, `account secret <name> code` and paste it; once, `account grant doer`.
 3. Both sides show the same six words: `Paired. Fingerprint: …` on the machine, `doer status <name>` here. Different words: `account remove <name>`, `yena-doer unpair`, pair again.
 4. On the machine: `yena-doer allow <dir>` (`--net`, `--confirm` as needed). The doer keeps running; later `yena-doer run`.

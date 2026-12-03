@@ -5,7 +5,7 @@ use crate::code::{encode, normalize_url, Pairing};
 use crate::config::{allow, hex, unhex, AllowContext, Pending, Store, SYSTEM_DIRS};
 use crate::confirm::TtyPrompter;
 use crate::fingerprint::fingerprint;
-use crate::limits::CODE_TTL_SECS;
+use crate::limits::{CODE_TTL_MAX_SECS, CODE_TTL_SECS};
 use crate::ops::Ctx;
 use crate::platform;
 use crate::reconnect::{self, WsDialer, EXIT_ERROR, EXIT_OK};
@@ -16,7 +16,10 @@ use std::sync::Arc;
 pub const EXIT_USAGE: i32 = 2;
 
 const USAGE: &str = "Usage: yena-doer <command>
-  pair <ws://host|wss://host>   pair with a yena server (prints a code to paste into yena)
+  pair <ws://host|wss://host> [--ttl <time>] [--new]
+                                pair with a yena server (prints a code to paste into yena);
+                                the same code again until it expires (--new: a fresh one);
+                                --ttl: how long a new code lives, 1m to 7d (default 10m)
   run                           stay connected to the paired yena
   allow <dir> [--name <n>] [--net] [--confirm]
                                 let yena work in a folder (--net: bash may use the network;
@@ -61,7 +64,7 @@ pub fn main(args: Vec<String>) -> i32 {
 			println!("{USAGE}");
 			Ok(EXIT_OK)
 		}
-		["pair", url] => pair(url),
+		["pair", url, rest @ ..] => pair_cmd(url, rest),
 		["run"] => run(),
 		["allow", dir, rest @ ..] => allow_cmd(dir, rest),
 		["disallow", name] => disallow(name),
@@ -81,23 +84,82 @@ pub fn main(args: Vec<String>) -> i32 {
 	})
 }
 
-fn pair(url: &str) -> Result<i32, String> {
+/// `10m`, `2h`, `7d`, `90s`: seconds, between a minute and CODE_TTL_MAX_SECS.
+pub fn parse_ttl(s: &str) -> Result<u32, String> {
+	let bad = || format!("--ttl takes a time like 30m, 12h or 7d (1m to 7d), not {s:?}");
+	let (num, unit) = s.split_at(s.find(|c: char| !c.is_ascii_digit()).ok_or_else(bad)?);
+	let n: u32 = num.parse().map_err(|_| bad())?;
+	let secs = match unit {
+		"s" => Some(n),
+		"m" => n.checked_mul(60),
+		"h" => n.checked_mul(3600),
+		"d" => n.checked_mul(86_400),
+		_ => None,
+	}
+	.ok_or_else(bad)?;
+	if !(60..=CODE_TTL_MAX_SECS).contains(&secs) {
+		return Err(bad());
+	}
+	Ok(secs)
+}
+
+/// A pending code is shown again while it is still valid for the same server.
+pub fn reusable(pending: &Pending, url: &str, now: u64) -> bool {
+	pending.url == url && now < u64::from(pending.expires)
+}
+
+/// How long until `expires`, for people: `9m`, `23h 59m`, `6d 23h`.
+pub fn left(expires: u32, now: u64) -> String {
+	let s = u64::from(expires).saturating_sub(now);
+	match s {
+		0..=59 => format!("{s}s"),
+		60..=3599 => format!("{}m", s / 60),
+		3600..=86_399 => format!("{}h {}m", s / 3600, s % 3600 / 60),
+		_ => format!("{}d {}h", s / 86_400, s % 86_400 / 3600),
+	}
+}
+
+fn pair_cmd(url: &str, rest: &[&str]) -> Result<i32, String> {
+	let (mut ttl, mut fresh) = (None, false);
+	let mut it = rest.iter();
+	while let Some(w) = it.next() {
+		match *w {
+			"--ttl" => ttl = Some(parse_ttl(it.next().ok_or("--ttl needs a time, like 12h")?)?),
+			"--new" => fresh = true,
+			_ => {
+				eprintln!("{USAGE}");
+				return Ok(EXIT_USAGE);
+			}
+		}
+	}
+	pair(url, ttl, fresh)
+}
+
+fn pair(url: &str, ttl: Option<u32>, fresh: bool) -> Result<i32, String> {
 	let url = normalize_url(url)?;
 	let (store, state) = stores()?;
 	let key = store.key_or_new()?;
-	let mut psk = [0u8; 32];
-	let mut id = [0u8; 8];
-	getrandom::getrandom(&mut psk).map_err(|e| e.to_string())?;
-	getrandom::getrandom(&mut id).map_err(|e| e.to_string())?;
-	let expires = (now_secs() as u32).saturating_add(CODE_TTL_SECS);
 	let mut c = store.load()?;
-	c.pending = Some(Pending {
-		id: hex(&id),
-		psk: hex(&psk),
-		expires,
-		url: url.clone(),
-	});
-	store.save(&c)?;
+	let now = now_secs();
+	let kept = c.pending.as_ref().filter(|p| !fresh && ttl.is_none() && reusable(p, &url, now)).and_then(|p| Some((unhex::<32>(&p.psk)?, unhex::<8>(&p.id)?, p.expires)));
+	let (psk, id, expires) = match kept {
+		Some(k) => k,
+		None => {
+			let mut psk = [0u8; 32];
+			let mut id = [0u8; 8];
+			getrandom::getrandom(&mut psk).map_err(|e| e.to_string())?;
+			getrandom::getrandom(&mut id).map_err(|e| e.to_string())?;
+			let expires = (now as u32).saturating_add(ttl.unwrap_or(CODE_TTL_SECS));
+			c.pending = Some(Pending {
+				id: hex(&id),
+				psk: hex(&psk),
+				expires,
+				url: url.clone(),
+			});
+			store.save(&c)?;
+			(psk, id, expires)
+		}
+	};
 	let p = Pairing {
 		doer_pub: key.public,
 		psk,
@@ -105,7 +167,8 @@ fn pair(url: &str) -> Result<i32, String> {
 		expires,
 		host: url.clone(),
 	};
-	println!("Pairing code (valid for 10 minutes, single use):\n\n{}\n", encode(&p));
+	let again = if kept.is_some() { "the same code as before, " } else { "" };
+	println!("Pairing code ({again}valid for {}, single use):\n\n{}\n", left(expires, now), encode(&p));
 	println!("In yena (only you can do this, not an assistant):\n  account add <name> --kind doer\n  account secret <name> code   (paste the code)\n  account grant doer            (once)\n\nWaiting for yena at {url}…");
 	let ctx = ctx(store, state);
 	let code = reconnect::pair(&mut WsDialer, ctx.clone(), &key, &p);
@@ -207,7 +270,10 @@ fn status() -> Result<i32, String> {
 				.unwrap_or_else(|| "(damaged pin)".into());
 			println!("Paired with {}\nFingerprint: {words}", s.url);
 		}
-		_ if c.pending.is_some() => println!("Pairing pending (run yena-doer pair again if the code expired)"),
+		_ if c.pending.is_some() => match &c.pending {
+			Some(p) if now_secs() < u64::from(p.expires) => println!("Pairing pending: the code is valid for {} more (yena-doer pair shows it again)", left(p.expires, now_secs())),
+			_ => println!("Pairing pending, but the code expired: run yena-doer pair again"),
+		},
 		_ => println!("Not paired"),
 	}
 	match sandbox() {

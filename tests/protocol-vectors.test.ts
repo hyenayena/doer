@@ -25,7 +25,8 @@ test('pairing codes from the Rust side parse to the same fields; bad ones are re
 	assert.equal(codeExpiry(p, p.expires - 600), 'ok');
 	assert.equal(codeExpiry(p, p.expires + 60), 'ok', 'two minutes of skew');
 	assert.equal(codeExpiry(p, p.expires + 180), 'expired');
-	assert.equal(codeExpiry(p, p.expires - 700), 'too-far');
+	assert.equal(codeExpiry(p, p.expires - 7 * 24 * 3600), 'ok', 'a code may live up to seven days');
+	assert.equal(codeExpiry(p, p.expires - 7 * 24 * 3600 - 120), 'too-far');
 	assert.equal(normalizeUrl('ws://H:80'), 'ws://h:80/doer');
 	assert.throws(() => normalizeUrl('http://h'));
 });
