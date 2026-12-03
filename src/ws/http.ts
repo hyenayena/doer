@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import type {Duplex} from 'node:stream';
 import {DOER_PATH} from '../config.js';
-import type {WebUpgradeRequest} from '../deps/web.js';
+import {clientAddress, type WebUpgradeRequest} from '../deps/web.js';
 import {normalizeIp, type RateGate} from './rate.js';
 import {WsConnection} from './socket.js';
 
@@ -36,7 +36,7 @@ export function checkUpgrade(req: WebUpgradeRequest): UpgradeOutcome {
 /** The handler the web module calls for an upgrade to /doer: checks, the rate gate, then a WebSocket. */
 export function upgradeHandler(gate: RateGate, onSocket: (ws: WsConnection, ip: string) => void): (req: WebUpgradeRequest, socket: Duplex, head: Buffer) => void {
 	return (req, socket, head) => {
-		const ip = normalizeIp(req.socket.remoteAddress);
+		const ip = normalizeIp(clientAddress(req));
 		const check = checkUpgrade(req);
 		if (!check.ok) return refuse(socket, check.status, check.status === 403 ? 'Forbidden' : check.status === 404 ? 'Not Found' : 'Bad Request');
 		if (!gate.admit(ip)) return refuse(socket, 429, 'Too Many Requests');
