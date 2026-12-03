@@ -1,4 +1,4 @@
-//! Lines on the doer's terminal: one per call yena makes, short: `18:03:45 read  Projects/src/a.ts`. Never contents.
+//! Lines on the doer's terminal: one per call yena makes, short: `18:03:45 read Projects/src/a.ts`. Never contents.
 
 use crate::confirm::clean;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -69,7 +69,7 @@ fn op_color(op: &str) -> &'static str {
 	}
 }
 
-/// `read  Projects/a.ts`, `bash  Projects $ npm test  ✗ denied`, `write Projects/b.md  2.4s`; none for `status`, which yena asks on its own.
+/// `read Projects/a.ts`, `bash Projects $ npm test ✗ denied`, `write Projects/b.md 2.4s`; none for `status`, which yena asks on its own.
 pub fn call_line(op: &str, folder: &str, target: &str, outcome: &str, ms: u128, on: bool) -> Option<String> {
 	if op == "status" {
 		return None;
@@ -81,9 +81,9 @@ pub fn call_line(op: &str, folder: &str, target: &str, outcome: &str, ms: u128, 
 		_ if target.is_empty() => folder,
 		_ => format!("{}{target}", paint(DIM, &format!("{folder}/"), on)),
 	};
-	let took = if ms >= 1000 { format!("  {}", paint(DIM, &format!("{:.1}s", ms as f64 / 1000.0), on)) } else { String::new() };
-	let failed = if outcome == "ok" { String::new() } else { format!("  {}", paint(&format!("{BOLD};{RED}"), &format!("✗ {outcome}"), on)) };
-	let op_cell = paint(&format!("{BOLD};{}", op_color(op)), &format!("{op:<5}"), on);
+	let took = if ms >= 1000 { format!(" {}", paint(DIM, &format!("{:.1}s", ms as f64 / 1000.0), on)) } else { String::new() };
+	let failed = if outcome == "ok" { String::new() } else { format!(" {}", paint(&format!("{BOLD};{RED}"), &format!("✗ {outcome}"), on)) };
+	let op_cell = paint(&format!("{BOLD};{}", op_color(op)), op, on);
 	Some(format!("{} {op_cell} {what}{failed}{took}", paint(DIM, &clock(), on)))
 }
 

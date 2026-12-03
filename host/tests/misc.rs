@@ -66,10 +66,10 @@ fn console_lines_are_short_and_skip_status() {
 	use yena_doer::console::call_line;
 	let body = |l: Option<String>| l.map(|l| l.split_once(' ').unwrap().1.to_string());
 	assert_eq!(call_line("status", "", "", "ok", 0, false), None);
-	assert_eq!(body(call_line("read", "Projects", "yena/README.md", "ok", 12, false)).as_deref(), Some("read  Projects/yena/README.md"));
-	assert_eq!(body(call_line("list", "Projects", "", "ok", 3, false)).as_deref(), Some("list  Projects"));
-	assert_eq!(body(call_line("bash", "Projects", "npm test", "ok", 2400, false)).as_deref(), Some("bash  Projects $ npm test  2.4s"));
-	assert_eq!(body(call_line("write", "Projects", ".env", "denied", 1, false)).as_deref(), Some("write Projects/.env  ✗ denied"));
+	assert_eq!(body(call_line("read", "Projects", "yena/README.md", "ok", 12, false)).as_deref(), Some("read Projects/yena/README.md"));
+	assert_eq!(body(call_line("list", "Projects", "", "ok", 3, false)).as_deref(), Some("list Projects"));
+	assert_eq!(body(call_line("bash", "Projects", "npm test", "ok", 2400, false)).as_deref(), Some("bash Projects $ npm test 2.4s"));
+	assert_eq!(body(call_line("write", "Projects", ".env", "denied", 1, false)).as_deref(), Some("write Projects/.env ✗ denied"));
 	let clock = call_line("read", "P", "a", "ok", 0, false).unwrap();
 	assert!(clock.as_bytes()[2] == b':' && clock.as_bytes()[5] == b':' && clock.as_bytes()[8] == b' ', "{clock}");
 }
@@ -80,5 +80,5 @@ fn console_colours_only_when_asked() {
 	assert_eq!(paint("1", "x", false), "x");
 	assert_eq!(paint("1", "x", true), "\x1b[1mx\x1b[0m");
 	let l = call_line("bash", "P", "ls", "denied", 0, true).unwrap();
-	assert!(l.contains("\x1b[1;35mbash \x1b[0m") && l.contains("\x1b[1;31m✗ denied"), "{l:?}");
+	assert!(l.contains("\x1b[1;35mbash\x1b[0m") && l.contains("\x1b[1;31m✗ denied"), "{l:?}");
 }

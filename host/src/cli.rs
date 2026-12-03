@@ -193,7 +193,7 @@ fn run() -> Result<i32, String> {
 	let on = console::err_colors();
 	let folders = c.folders.iter().map(|f| f.name.as_str()).collect::<Vec<_>>().join(", ");
 	eprintln!(
-		"{} {} {} {url}\n{} {bash}  {} {}\n",
+		"{} {} {} {url}\n{} {bash} {} {}\n",
 		paint(&format!("{BOLD};{}", console::GOLD), "YENA-DOER", on),
 		paint(DIM, crate::VERSION, on),
 		paint(DIM, "→", on),
@@ -257,11 +257,11 @@ fn folders() -> Result<i32, String> {
 	}
 	for f in &c.folders {
 		println!(
-			"{}  {}{}{}",
+			"{} {}{}{}",
 			f.name,
 			f.path,
-			if f.net { "  net" } else { "" },
-			if f.confirm { "  confirm" } else { "" }
+			if f.net { " net" } else { "" },
+			if f.confirm { " confirm" } else { "" }
 		);
 	}
 	Ok(EXIT_OK)
