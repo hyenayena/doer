@@ -43,6 +43,27 @@ fn root_of(ctx: &Ctx, name: &str) -> Result<PathBuf, (ErrorCode, String)> {
 	fs::canonicalize(&f.path).map_err(|_| (ErrorCode::NotFound, "the allowed folder is gone".into()))
 }
 
+/// For a path that is not there, what `.yenarules` says about its name decides first: a closed path answers "closed"
+/// whether or not something is there, so names under a closed folder cannot be probed. Missing, it could be a file or
+/// a folder, so a rule for either closes it.
+fn closed_if_missing(root: &Path, rel: &str, write: bool) -> Result<(), (ErrorCode, String)> {
+	if rel.is_empty() {
+		return Ok(());
+	}
+	let lex = root.join(rel);
+	if fs::symlink_metadata(&lex).is_ok() {
+		return Ok(());
+	}
+	let closed = [false, true].iter().any(|&is_dir| {
+		let v = verdict(root, &lex, is_dir);
+		v.read == Level::Deny || (write && v.write == Level::Deny)
+	});
+	if closed {
+		return err(ErrorCode::Denied, "a .yenarules file closes that path");
+	}
+	Ok(())
+}
+
 fn read_rules(
 	ctx: &Ctx,
 	call: &Call,
@@ -78,6 +99,8 @@ struct ListArgs {
 pub fn list(ctx: &Ctx, call: &Call) -> OpResult {
 	let a: ListArgs = args(&call.args)?;
 	let root = root_of(ctx, &a.folder)?;
+	check_rel(&a.path)?;
+	closed_if_missing(&root, &a.path, false)?;
 	let dir = resolve(&root, &a.path, Access::List)?;
 	if !dir.is_dir() {
 		return err(ErrorCode::Invalid, "that path is not a folder");
@@ -129,6 +152,7 @@ pub fn read(ctx: &Ctx, call: &Call) -> OpResult {
 		return err(ErrorCode::Invalid, "read needs a file path");
 	}
 	let root = root_of(ctx, &a.folder)?;
+	closed_if_missing(&root, &a.path, false)?;
 	let real = resolve(&root, &a.path, Access::Read)?;
 	let meta = fs::metadata(&real).map_err(|_| (ErrorCode::NotFound, "no such file".to_string()))?;
 	if !meta.is_file() {
@@ -224,6 +248,7 @@ pub fn write(ctx: &Ctx, call: &Call) -> OpResult {
 		return err(ErrorCode::Invalid, "the size or sha256 does not match the data");
 	}
 	let root = root_of(ctx, &a.folder)?;
+	closed_if_missing(&root, &a.path, true)?;
 	let parent_rel = segs[..segs.len() - 1].join("/");
 	if a.mkdirs == Some(true) {
 		let mut cur = String::new();

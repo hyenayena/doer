@@ -234,3 +234,21 @@ fn a_yes_on_the_machine_lets_an_autorun_write_through() {
 	let log = std::fs::read_to_string(t.path().join("state/audit.log")).unwrap();
 	assert!(log.contains("\"op\":\"write\"") && !log.contains("{}\\n"), "metadata only");
 }
+
+#[test]
+fn a_closed_folder_answers_closed_for_missing_names_too() {
+	let (t, ctx) = setup("closed-missing", Answer::No);
+	t.put("work/.yenarules", "[deny read]\n.secret-tools\n[deny write]\nlocked/\n");
+	t.put("work/.secret-tools/real.txt", "x");
+	t.put("work/locked/a.txt", "x");
+	for path in [".secret-tools/real.txt", ".secret-tools/nothing.txt", ".secret-tools/no/such/dir.txt"] {
+		let r = call(&ctx, "read", json!({"folder": "w", "path": path}), vec![]).1;
+		assert_eq!(r.unwrap_err().0, ErrorCode::Denied, "read {path}");
+	}
+	let r = call(&ctx, "list", json!({"folder": "w", "path": ".secret-tools/missing"}), vec![]).1;
+	assert_eq!(r.unwrap_err().0, ErrorCode::Denied, "list of a missing folder inside");
+	assert_eq!(upload(&ctx, "locked/new.txt", "create", b"x", json!({})).unwrap_err().0, ErrorCode::Denied);
+	assert_eq!(upload(&ctx, "locked/sub/new.txt", "create", b"x", json!({"mkdirs": true})).unwrap_err().0, ErrorCode::Denied);
+	let r = call(&ctx, "read", json!({"folder": "w", "path": "open/nothing.txt"}), vec![]).1;
+	assert_eq!(r.unwrap_err().0, ErrorCode::NotFound, "outside closed paths a missing file is just missing");
+}
