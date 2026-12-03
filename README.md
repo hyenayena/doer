@@ -31,7 +31,7 @@ This module is the yena side: the endpoint `ws://<host>/doer` on the web module'
 - Logs: metadata only (doer names, ops, outcomes, pattern ids); a remote address only for a refused or failed handshake.
 
 ## Limits and hardening
-The limits count per client address. Behind a Cloudflare Tunnel set `YENA_WEB_PROXY=cloudflare` (web 0.3.0), so the address is the client's and not the tunnel's: otherwise anyone could block every doer for 15 minutes with five failed handshakes.
+The limits count per client address. Behind a Cloudflare Tunnel set `YENA_WEB_PROXY=cloudflare` (web 0.2.4), so the address is the client's and not the tunnel's: otherwise anyone could block every doer for 15 minutes with five failed handshakes.
 16 unauthenticated sockets (4 per IP), 30 upgrades per IP per minute, 5 failed handshakes per IP in 10 minutes block it for 15; plain HTTP gets 404, a request with `Origin` 403, text frames 1003, unmasked or fragmented frames 1002, frames over 65 535 bytes 1009; hello 5 s, handshake 10 s; pings every 30 s, closed after 90 s of silence. 8 calls per doer at once; read and write 4 MiB; bash output 4 MiB.
 Both sides scan every message for secrets (keys and well-known tokens); a hit stops the call (`blocked`). The scanner is best effort; the boundary is the doer's sandbox and path rules.
 
