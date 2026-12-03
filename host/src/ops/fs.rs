@@ -70,7 +70,7 @@ fn read_rules(
 			ctx,
 			call,
 			&format!(
-				"yena wants to read {}/{} (ask read in .yenarules). Allow?",
+				"Yena wants to read {}/{} (ask read in .yenarules). Allow?",
 				clean(folder_name, 64),
 				clean(rel, 200)
 			),
@@ -269,7 +269,7 @@ pub fn write(ctx: &Ctx, call: &Call) -> OpResult {
 			ctx,
 			call,
 			&format!(
-				"yena wants to write {}/{} (ask write in .yenarules). Allow?",
+				"Yena wants to write {}/{} (ask write in .yenarules). Allow?",
 				clean(&a.folder, 64),
 				clean(&a.path, 200)
 			),
@@ -281,7 +281,7 @@ pub fn write(ctx: &Ctx, call: &Call) -> OpResult {
 			ctx,
 			call,
 			&format!(
-				"yena wants to write {}/{} (an autorun file). Allow?",
+				"Yena wants to write {}/{} (an autorun file). Allow?",
 				clean(&a.folder, 64),
 				clean(&a.path, 200)
 			),

@@ -49,12 +49,13 @@ pub fn pair<D: Dialer>(d: &mut D, ctx: Arc<Ctx>, key: &Key, p: &Pairing) -> i32 
 		}
 		match d.session(&p.host, ctx.clone(), key, Mode::Pair(p.clone())) {
 			Outcome::Paired { fingerprint } => {
-				say(&format!("Paired. Fingerprint: {fingerprint}"));
-				say("Compare these words with \"doer status\" in yena. Then allow a folder: yena-doer allow <dir>");
+				let on = crate::console::err_colors();
+				say(&format!("{} Fingerprint: {}", crate::console::paint(&format!("{};{}", crate::console::BOLD, crate::console::GREEN), "Paired.", on), crate::console::paint(crate::console::BOLD, &fingerprint, on)));
+				say("Compare these words with \"doer status\" in Yena. Then allow a folder: yena-doer allow <dir>");
 				return EXIT_OK;
 			}
 			Outcome::Rejected => {
-				say("yena refused the pairing (a different code or key). Run yena-doer pair again.");
+				say("Yena refused the pairing (a different code or key). Run yena-doer pair again.");
 				return EXIT_REJECTED;
 			}
 			_ => d.sleep(POLL),
@@ -67,6 +68,8 @@ pub fn run<D: Dialer>(d: &mut D, ctx: Arc<Ctx>, key: &Key, max_sessions: Option<
 	let mut backoff = 1u64;
 	let mut refused = 0;
 	let mut sessions = 0usize;
+	// Said once per drop, not on every retry.
+	let mut down_said = false;
 	loop {
 		let cfg = match ctx.store.load() {
 			Ok(c) => c,
@@ -90,11 +93,18 @@ pub fn run<D: Dialer>(d: &mut D, ctx: Arc<Ctx>, key: &Key, max_sessions: Option<
 			Outcome::Rejected => {
 				refused += 1;
 				if refused >= 3 {
-					say("yena did not accept this doer (removed, or yena's key changed). Pair again: yena-doer pair <url>");
+					say("Yena did not accept this doer (removed, or Yena's key changed). Pair again: yena-doer pair <url>");
 					return EXIT_REJECTED;
 				}
 			}
 			Outcome::Ended | Outcome::Io(_) | Outcome::Protocol(_) | Outcome::UnknownPairing | Outcome::Paired { .. } => refused = 0,
+		}
+		if matches!(outcome, Outcome::Ended) {
+			crate::console::state(false, "disconnected, reconnecting…");
+			down_said = true;
+		} else if !down_said {
+			crate::console::state(false, "Yena unreachable, retrying…");
+			down_said = true;
 		}
 		if max_sessions.is_some_and(|m| sessions >= m) {
 			return EXIT_OK;

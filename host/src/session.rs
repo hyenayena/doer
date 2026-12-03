@@ -41,7 +41,7 @@ const B64: base64::engine::GeneralPurpose = base64::engine::general_purpose::STA
 fn recv_until<L: Link>(link: &mut L, deadline: Instant) -> Result<Vec<u8>, Outcome> {
 	loop {
 		if Instant::now() >= deadline {
-			return Err(Outcome::Protocol("yena did not answer in time".into()));
+			return Err(Outcome::Protocol("Yena did not answer in time".into()));
 		}
 		match link.recv().map_err(|e| Outcome::Io(e.to_string()))? {
 			Recv::Msg(m) => return Ok(m),
@@ -165,7 +165,7 @@ pub fn run<L: Link>(link: &mut L, ctx: Arc<Ctx>, key: &crate::config::Key, mode:
 	}
 	match s.recv(Some(Instant::now() + Duration::from_secs(HELLO_SECS))) {
 		Ok(Some(FromYena::Welcome { .. })) => {}
-		Ok(_) => return close(s.link, Outcome::Protocol("yena did not welcome the doer".into())),
+		Ok(_) => return close(s.link, Outcome::Protocol("Yena did not welcome the doer".into())),
 		Err(o) => return o,
 	}
 	if let Mode::Pair(p) = &mode {
@@ -191,6 +191,7 @@ pub fn run<L: Link>(link: &mut L, ctx: Arc<Ctx>, key: &crate::config::Key, mode:
 		};
 	}
 	ctx.audit.log("connect", crate::audit::fields(&[("outcome", json!("ok"))]));
+	crate::console::state(true, "connected to Yena");
 	serve(&mut s, ctx)
 }
 

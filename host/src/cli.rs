@@ -4,6 +4,7 @@ use crate::audit::{now_secs, Audit};
 use crate::code::{encode, normalize_url, Pairing};
 use crate::config::{allow, hex, unhex, AllowContext, Pending, Store, SYSTEM_DIRS};
 use crate::confirm::TtyPrompter;
+use crate::console::{self, paint, BOLD, CYAN, DIM, RED, YELLOW};
 use crate::fingerprint::fingerprint;
 use crate::limits::{CODE_TTL_MAX_SECS, CODE_TTL_SECS};
 use crate::ops::Ctx;
@@ -17,12 +18,12 @@ pub const EXIT_USAGE: i32 = 2;
 
 const USAGE: &str = "Usage: yena-doer [command]   (no command: run)
   pair <ws://host|wss://host> [--ttl <time>] [--new]
-                                pair with a yena server (prints a code to paste into yena);
+                                pair with a Yena server (prints a code to paste into Yena);
                                 the same code again until it expires (--new: a fresh one);
                                 --ttl: how long a new code lives, 1m to 7d (default 10m)
-  run                           stay connected to the paired yena (the default)
+  run                           stay connected to the paired Yena (the default)
   allow <dir> [--name <n>] [--net] [--confirm]
-                                let yena work in a folder (--net: bash may use the network;
+                                let Yena work in a folder (--net: bash may use the network;
                                 --confirm: ask here before every bash command)
   disallow <name>               take a folder back
   folders                       list the allowed folders
@@ -79,7 +80,7 @@ pub fn main(args: Vec<String>) -> i32 {
 		}
 	};
 	result.unwrap_or_else(|e| {
-		eprintln!("yena-doer: {e}");
+		eprintln!("{} {e}", paint(&format!("{BOLD};{RED}"), "yena-doer:", console::err_colors()));
 		EXIT_ERROR
 	})
 }
@@ -168,8 +169,9 @@ fn pair(url: &str, ttl: Option<u32>, fresh: bool) -> Result<i32, String> {
 		host: url.clone(),
 	};
 	let again = if kept.is_some() { "the same code as before, " } else { "" };
-	println!("Pairing code ({again}valid for {}, single use):\n\n{}\n", left(expires, now), encode(&p));
-	println!("In yena (only you can do this, not an assistant):\n  account add <name> --kind doer\n  account secret <name> code   (paste the code)\n  account grant doer            (once)\n\nWaiting for yena at {url}…");
+	let on = console::out_colors();
+	println!("Pairing code {}\n\n  {}\n", paint(DIM, &format!("({again}valid for {}, single use)", left(expires, now)), on), paint(&format!("{BOLD};{CYAN}"), &encode(&p), on));
+	println!("In Yena (only you can do this, not an assistant):\n  account add <name> --kind doer\n  account secret <name> code   (paste the code)\n  account grant doer            (once)\n\nWaiting for Yena at {url}…");
 	let ctx = ctx(store, state);
 	let code = reconnect::pair(&mut WsDialer, ctx.clone(), &key, &p);
 	if code != EXIT_OK {
@@ -188,10 +190,17 @@ fn run() -> Result<i32, String> {
 		s => s.name().to_string(),
 	};
 	let url = c.server.as_ref().map(|s| s.url.clone()).unwrap_or_default();
+	let on = console::err_colors();
+	let folders = c.folders.iter().map(|f| f.name.as_str()).collect::<Vec<_>>().join(", ");
 	eprintln!(
-		"yena-doer {} -> {url}; bash: {bash}; folders: {}",
-		crate::VERSION,
-		c.folders.iter().map(|f| f.name.as_str()).collect::<Vec<_>>().join(", ")
+		"{} {}  {} {}\n{} {bash}  {} {}\n",
+		paint(BOLD, "yena-doer", on),
+		paint(DIM, crate::VERSION, on),
+		paint(DIM, "→", on),
+		url,
+		paint(DIM, "bash", on),
+		paint(DIM, "folders", on),
+		if folders.is_empty() { paint(YELLOW, "none: yena-doer allow <dir>", on) } else { paint(BOLD, &folders, on) },
 	);
 	Ok(reconnect::run(&mut WsDialer, ctx, &key, None))
 }
@@ -298,7 +307,7 @@ fn unpair() -> Result<i32, String> {
 	c.pending = None;
 	store.save(&c)?;
 	store.new_key()?;
-	println!("Unpaired: the server is forgotten and this doer has a new key. In yena: account remove <name>");
+	println!("Unpaired: the server is forgotten and this doer has a new key. In Yena: account remove <name>");
 	Ok(EXIT_OK)
 }
 

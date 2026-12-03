@@ -110,7 +110,7 @@ pub fn bash(ctx: &Ctx, call: &Call) -> OpResult {
 		ask(
 			ctx,
 			call,
-			&format!("yena wants to run in {}{extra}: {}", clean(&f.name, 64), clean(&a.command, 300)),
+			&format!("Yena wants to run in {}{extra}: {}", clean(&f.name, 64), clean(&a.command, 300)),
 		)?;
 	}
 	let base = private_tmp();

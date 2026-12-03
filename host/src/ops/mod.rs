@@ -109,7 +109,9 @@ pub fn run(ctx: &Ctx, call: Call) {
 		Ok(_) => "ok",
 		Err((c, _)) => c.as_str(),
 	};
-	console::say(&console::call_line(&call.op, &folder, &target, outcome, ms));
+	if let Some(line) = console::call_line(&call.op, &folder, &target, outcome, ms, console::err_colors()) {
+		console::say(&line);
+	}
 	let cmd = if call.op == "bash" {
 		Some(json!(crate::confirm::clean(&target, 120)))
 	} else {
