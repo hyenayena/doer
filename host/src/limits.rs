@@ -14,7 +14,6 @@ pub const WRITE_MAX: u64 = 4 * 1024 * 1024;
 pub const OUTPUT_MAX: u64 = 4 * 1024 * 1024;
 pub const CHUNK_MAX: usize = 32 * 1024;
 pub const EVENT_MAX: usize = 8 * 1024;
-pub const LIST_MAX: usize = 5000;
 pub const COMMAND_MAX: usize = 64 * 1024;
 pub const TIMEOUT_DEFAULT: u64 = 120;
 pub const TIMEOUT_MAX: u64 = 1800;

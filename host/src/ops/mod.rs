@@ -96,7 +96,6 @@ pub fn run(ctx: &Ctx, call: Call) {
 		.to_string();
 	let result = match call.op.as_str() {
 		"status" => status::status(ctx, &call),
-		"list" => fs::list(ctx, &call),
 		"read" => fs::read(ctx, &call),
 		"write" => fs::write(ctx, &call),
 		"bash" => bash::bash(ctx, &call),

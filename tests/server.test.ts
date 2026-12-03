@@ -6,7 +6,7 @@ import path from 'node:path';
 import {after, before, test} from 'node:test';
 import {handshake} from '../src/handshake.js';
 import {noopLog} from '../src/log.js';
-import {doerBash, doerList, doerRead, doerWrite} from '../src/ops.js';
+import {doerBash, doerRead, doerWrite} from '../src/ops.js';
 import {admit, configure, liveSessions} from '../src/registry.js';
 import {MetaStore} from '../src/store.js';
 import {upgradeHandler} from '../src/ws/http.js';
@@ -74,11 +74,6 @@ async function connected(name: string): Promise<FakeDoer> {
 
 test('a doer pairs with its code, then connects with IK and serves calls', async () => {
 	const doer = await connected('mac');
-	const listing = doerList({doer: 'mac', folder: 'web', path: ''});
-	const call = await doer.read();
-	assert.deepEqual([call?.['op'], call?.['args']], ['list', {folder: 'web', path: ''}]);
-	doer.send({t: 'result', id: call!['id'], data: {entries: [{name: 'a.txt', type: 'file', size: 3, mtime: 1}], truncated: false}});
-	assert.equal((await listing).entries[0]?.name, 'a.txt');
 
 	const reading = doerRead({doer: 'mac', folder: 'web', path: 'a.txt'});
 	const rc = await doer.read();
@@ -125,7 +120,7 @@ test('a doer pairs with its code, then connects with IK and serves calls', async
 	doer.send({t: 'result', id: 'nobody', data: {}});
 	await tick(100);
 	assert.ok(!liveSessions().has('mac'), 'an unsolicited message closes the session');
-	await assert.rejects(doerList({doer: 'mac', folder: 'web', path: ''}), /not connected/);
+	await assert.rejects(doerRead({doer: 'mac', folder: 'web', path: 'a.txt'}), /not connected/);
 });
 
 test('an unknown key gets 4001, an unknown pairing id 4004, a disabled account is closed', async () => {
@@ -143,7 +138,7 @@ test('an unknown key gets 4001, an unknown pairing id 4004, a disabled account i
 	await connected('pc');
 	creds.store.get('pc')!.disabled = true;
 	accounts.invalidate();
-	await assert.rejects(doerList({doer: 'pc', folder: 'web', path: ''}), /disabled/);
+	await assert.rejects(doerRead({doer: 'pc', folder: 'web', path: 'a.txt'}), /disabled/);
 });
 
 test('a wrong path, an Origin header and a bad upgrade are refused', async () => {

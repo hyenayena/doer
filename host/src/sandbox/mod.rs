@@ -38,6 +38,8 @@ pub struct CommandSpec {
 	pub rule_masks: Vec<PathBuf>,
 	/// Never written: write-protected, deny-write and ask-write paths found in the folder (and autorun ones unless lifted).
 	pub write_denies: Vec<PathBuf>,
+	/// Seatbelt only: every `.yenarules` of the folder as path regexes, for files that exist and that do not yet.
+	pub rules: Vec<crate::rules::SbplRule>,
 	pub command: String,
 }
 

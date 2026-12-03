@@ -40,19 +40,18 @@ SHA-256(`"yena-doer fingerprint v1\0"` || yena static public || doer static publ
 ## Application messages
 Unknown keys or `t`, and wrong types, are protocol errors: the receiver closes the session.
 - doer -> yena, first, within 5 s of the handshake: `{"t":"hello","doer":"<semver>","proto":1,"platform":"macos|linux|windows","arch":"aarch64|x86_64"}`; yena answers `{"t":"welcome","server":"<module version>"}`.
-- yena -> doer: `{"t":"call","id":"<[A-Za-z0-9-]{1,32}>","op":"status|list|read|write|bash","args":{…}}`, `{"t":"data","id","seq":n,"b64":"…","last":bool}` (write upload), `{"t":"cancel","id"}`, `{"t":"answer","id","yes":bool}` (the user's answer to that call's `ask`; an answer for a call that already ended is dropped), `{"t":"rekey"}`.
+- yena -> doer: `{"t":"call","id":"<[A-Za-z0-9-]{1,32}>","op":"status|read|write|bash","args":{…}}`, `{"t":"data","id","seq":n,"b64":"…","last":bool}` (write upload), `{"t":"cancel","id"}`, `{"t":"answer","id","yes":bool}` (the user's answer to that call's `ask`; an answer for a call that already ended is dropped), `{"t":"rekey"}`.
 - doer -> yena, only for a call id yena opened and that is not finished: `{"t":"event","id","kind":"output","stream":"stdout|stderr","data":"<text>"}`, `{"t":"event","id","kind":"ask","data":"<question, at most 600 characters>"}` (the doer needs a yes: an `ask` rule in `.yenarules`, an autorun file, a folder allowed with `--confirm`, `bash --autorun`; yena asks its user and sends `answer`; the doer never asks on its own terminal and takes no answer within 15 minutes as no), `{"t":"data","id","seq":n,"b64":"…"}` (read download), then exactly one `{"t":"result","id","data":{…}}` or `{"t":"error","id","code","message"}`; plus `{"t":"rekey"}`. Anything else (another id, a `call`, a second `hello`) is a protocol error.
 
 ### Ops
-- `status {}` -> `{doer, proto, platform, arch, bash:"seatbelt"|"bwrap"|"unavailable", bashReason?, folders:[{name, net, confirm}], limits:{readMax, writeMax, outputMax, timeoutMax, listMax}}`.
-- `list {folder, path}` (`""` is the folder root) -> `{entries:[{name, type:"file"|"dir"|"link"|"other", size, mtime}], truncated}`: one level, sorted by name, at most 5000.
+- `status {}` -> `{doer, proto, platform, arch, bash:"seatbelt"|"bwrap"|"unavailable", bashReason?, folders:[{name, net, confirm}], limits:{readMax, writeMax, outputMax, timeoutMax}}`.
 - `read {folder, path, offset?, length?}` -> data chunks of at most 32 KiB raw, then `{size, mtime, mode, offset, bytes, eof, sha256}`; at most 4 MiB per call.
 - `write {folder, path, size, sha256, mode:"create"|"replace"|"any", mkdirs?}` plus data chunks from yena (their sum is `size`, at most 4 MiB; the sha256 is checked before anything is written) -> `{size, created}`.
 - `bash {folder, command, timeout?, autorun?}` (command at most 64 KiB, no NUL; timeout 1..1800 s, default 120) -> output events (at most 8 KiB of UTF-8 each, lossy) -> `{exit:int|null, signal:string|null, timedOut, ms, bytes, truncated, autorun?:{changed:[relative paths, at most 20], reverted:bool}}`. A non-zero exit is a result, not an error.
 - Error codes: `invalid`, `unknown_op`, `not_found`, `denied` (path rule, rules file, outside the folder), `refused` (the person at the machine said no, did not answer in 120 s, or there is no terminal), `exists`, `too_large`, `busy`, `unavailable` (no sandbox, bash on Windows), `blocked` (secret scanner), `cancelled`, `failed`, `protocol`.
 
 ## Limits
-8 active calls per session; 4 bash commands at once per doer; read and write 4 MiB per call; bash output 4 MiB (then dropped and `truncated`); list 5000 entries; prompts on the machine 120 s, at most 8 queued.
+8 active calls per session; 4 bash commands at once per doer; read and write 4 MiB per call; bash output 4 MiB (then dropped and `truncated`); a question waits 15 minutes for Yena's answer.
 
 ## Secret scanner
 Both sides scan every application message in both directions, before encrypting and after decrypting: the JSON text, and the decoded bytes of every `b64` field, with the last 512 bytes carried over per call and stream so a secret split across chunks is still seen.

@@ -1,6 +1,6 @@
 # yena-doer
 
-The program on your machine that lets a yena server work in folders you allow: it connects out to yena, and yena can list, read and write files there and run commands in a sandbox. Nothing else on the machine is reachable, and doers never talk to each other.
+The program on your machine that lets a yena server work in folders you allow: it connects out to yena, and yena can read and write files there and run commands in a sandbox. Nothing else on the machine is reachable, and doers never talk to each other.
 The wire format is in `../protocol/README.md`; the yena side is the `doer` module (`architecture/doer.md` in yena's md hub).
 
 ## Install
@@ -32,6 +32,8 @@ The doer refuses to run as root.
 - macOS: Seatbelt (`sandbox-exec`); Linux: bubblewrap (`bwrap`, install it from your distribution); Windows: not supported yet.
 - A command writes only in its folder and a private temp folder; it reads the system, the folder and your toolchains (`.cargo/bin`, `.rustup`, `.nvm`, `.pyenv`…), but not the rest of your home, other homes or mounted volumes, and never secret files.
 - No network unless the folder was allowed with `--net` (then outbound only).
+- `.yenarules` apply inside commands too, `ask` sections as `deny` (a command cannot stop to ask; `doer read` and `doer write` still ask): `[deny read]`/`[ask read]` paths can be neither read nor changed, `[deny write]`/`[ask write]` paths are read only. On macOS every `.yenarules` of the folder becomes a path rule (files that exist and that do not yet, `!` exceptions included); a pattern Seatbelt cannot express exactly, or a folder of more than 500 000 entries, refuses the command. On Linux only the paths found by a walk of at most 20 000 entries are closed; a folder bigger than that asks you before each command.
+- A command runs without a question, except in folders with `--net` or `--confirm`, with `--autorun`, and in the Linux case above.
 - Autorun files cannot be changed by a command (macOS: denied; Linux: changed ones are put back afterwards and reported) unless Yena asks with `--autorun`, which you confirm in Yena.
 - With `--confirm` on the folder, every command asks you first, in Yena.
 - Limits: 120 s by default, at most 1800 s; 4 MiB of output; 4 commands at once.

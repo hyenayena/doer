@@ -10,7 +10,6 @@ export const LIMITS = {
 	writeMax: 4 * 1024 * 1024,
 	outputMax: 4 * 1024 * 1024,
 	chunkMax: 32 * 1024,
-	listMax: 5000,
 	commandMax: 64 * 1024,
 	timeoutDefault: 120,
 	timeoutMax: 1800,

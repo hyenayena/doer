@@ -61,7 +61,7 @@ fn console_lines_are_short_and_skip_status() {
 	let body = |l: Option<String>| l.map(|l| l.split_once(' ').unwrap().1.to_string());
 	assert_eq!(call_line("status", "", "", "ok", 0, false), None);
 	assert_eq!(body(call_line("read", "Projects", "yena/README.md", "ok", 12, false)).as_deref(), Some("read Projects/yena/README.md"));
-	assert_eq!(body(call_line("list", "Projects", "", "ok", 3, false)).as_deref(), Some("list Projects"));
+	assert_eq!(body(call_line("read", "Projects", "", "ok", 3, false)).as_deref(), Some("read Projects"));
 	assert_eq!(body(call_line("bash", "Projects", "npm test", "ok", 2400, false)).as_deref(), Some("bash Projects $ npm test 2.4s"));
 	assert_eq!(body(call_line("write", "Projects", ".env", "denied", 1, false)).as_deref(), Some("write Projects/.env ✗ denied"));
 	let clock = call_line("read", "P", "a", "ok", 0, false).unwrap();

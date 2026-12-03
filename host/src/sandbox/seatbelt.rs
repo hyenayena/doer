@@ -1,4 +1,6 @@
-//! The macOS sandbox profile (SBPL) for one bash command. Pure: paths enter only as parameters, never as profile text.
+//! The macOS sandbox profile (SBPL) for one bash command. Pure. Paths enter as parameters, except in the regexes of
+//! `.yenarules` rules, which hold the folder's real path escaped (a quote or control character there is refused).
+//! In SBPL a later rule wins over an earlier one, so every deny comes after the allows it narrows.
 //! The base `(deny default)` shape follows anthropics/sandbox-runtime (Apache-2.0; see NOTICE).
 
 use super::secrets::HOME_TOOLCHAINS;
@@ -109,12 +111,23 @@ pub fn profile(spec: &CommandSpec) -> (String, Vec<(String, String)>) {
 		params.push((name.clone(), spec.home.join(t).to_string_lossy().into_owned()));
 		p += &format!("(allow file-read* (subpath (param \"{name}\")))\n");
 	}
+	p += "(allow file-write* (subpath (param \"FOLDER\")) (subpath (param \"TMP\")) (literal \"/dev/null\") (literal \"/dev/zero\") (regex #\"^/dev/fd/\") (literal \"/dev/dtracehelper\") (literal \"/dev/tty\"))\n";
+	// Denies from here on: after the write allow above, or it would open them for writing again.
 	for (i, s) in spec.secret_dirs.iter().chain(spec.rule_masks.iter()).enumerate() {
 		let name = format!("R_{i}");
 		params.push((name.clone(), s.to_string_lossy().into_owned()));
 		p += &format!("(deny file-read* file-write* (subpath (param \"{name}\")))\n");
 	}
-	p += "(allow file-write* (subpath (param \"FOLDER\")) (subpath (param \"TMP\")) (literal \"/dev/null\") (literal \"/dev/zero\") (regex #\"^/dev/fd/\") (literal \"/dev/dtracehelper\") (literal \"/dev/tty\"))\n";
+	for r in &spec.rules {
+		let ops = if r.read { "file-read* file-write*" } else { "file-write*" };
+		let hit = format!("(regex #\"{}\")", esc(&r.regex));
+		if r.except.is_empty() {
+			p += &format!("(deny {ops} {hit})\n");
+		} else {
+			let except: Vec<String> = r.except.iter().map(|e| format!("(regex #\"{}\")", esc(e))).collect();
+			p += &format!("(deny {ops} (require-all {hit} (require-not (require-any {}))))\n", except.join(" "));
+		}
+	}
 	for (i, w) in spec.write_denies.iter().enumerate() {
 		let name = format!("W_{i}");
 		params.push((name.clone(), w.to_string_lossy().into_owned()));

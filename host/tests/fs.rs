@@ -91,34 +91,16 @@ fn status_lists_folders_and_limits() {
 	let r = r.unwrap();
 	assert_eq!(r["folders"], json!([{"name": "w", "net": false, "confirm": false}]));
 	assert_eq!(r["bash"], "unavailable");
-	assert_eq!(r["limits"]["listMax"], 5000);
 	assert_eq!(call(&ctx, "status", json!({"x": 1}), vec![]).1.unwrap_err().0, ErrorCode::Invalid);
 	assert_eq!(call(&ctx, "nope", json!({}), vec![]).1.unwrap_err().0, ErrorCode::UnknownOp);
 }
 
 #[test]
-fn list_is_sorted_and_hides_secrets_and_denied_paths() {
-	let (t, ctx) = setup("ls", Answer::No);
-	for f in ["work/b.txt", "work/a.txt", "work/.env", "work/hidden.log", "work/sub/x"] {
-		t.put(f, "x");
-	}
-	t.put("work/.yenarules", "[deny read]\n*.log\n");
-	let r = call(&ctx, "list", json!({"folder": "w", "path": ""}), vec![]).1.unwrap();
-	let names: Vec<&str> = r["entries"]
-		.as_array()
-		.unwrap()
-		.iter()
-		.map(|e| e["name"].as_str().unwrap())
-		.collect();
-	assert_eq!(names, [".yenarules", "a.txt", "b.txt", "sub"]);
-	assert_eq!(
-		call(&ctx, "list", json!({"folder": "nope", "path": ""}), vec![]).1.unwrap_err().0,
-		ErrorCode::NotFound
-	);
-	assert_eq!(
-		call(&ctx, "list", json!({"folder": "w", "path": "../"}), vec![]).1.unwrap_err().0,
-		ErrorCode::Invalid
-	);
+fn list_is_gone_and_paths_are_checked() {
+	let (_t, ctx) = setup("ls", Answer::No);
+	assert_eq!(call(&ctx, "list", json!({"folder": "w", "path": ""}), vec![]).1.unwrap_err().0, ErrorCode::UnknownOp, "bash ls lists");
+	assert_eq!(call(&ctx, "read", json!({"folder": "nope", "path": "a"}), vec![]).1.unwrap_err().0, ErrorCode::NotFound);
+	assert_eq!(call(&ctx, "read", json!({"folder": "w", "path": "../a"}), vec![]).1.unwrap_err().0, ErrorCode::Invalid);
 }
 
 #[test]
@@ -245,8 +227,6 @@ fn a_closed_folder_answers_closed_for_missing_names_too() {
 		let r = call(&ctx, "read", json!({"folder": "w", "path": path}), vec![]).1;
 		assert_eq!(r.unwrap_err().0, ErrorCode::Denied, "read {path}");
 	}
-	let r = call(&ctx, "list", json!({"folder": "w", "path": ".secret-tools/missing"}), vec![]).1;
-	assert_eq!(r.unwrap_err().0, ErrorCode::Denied, "list of a missing folder inside");
 	assert_eq!(upload(&ctx, "locked/new.txt", "create", b"x", json!({})).unwrap_err().0, ErrorCode::Denied);
 	assert_eq!(upload(&ctx, "locked/sub/new.txt", "create", b"x", json!({"mkdirs": true})).unwrap_err().0, ErrorCode::Denied);
 	let r = call(&ctx, "read", json!({"folder": "w", "path": "open/nothing.txt"}), vec![]).1;

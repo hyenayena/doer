@@ -3,11 +3,10 @@
 use super::{args, ask, err, folder, Call, Ctx, OpResult};
 use crate::confirm::clean;
 use crate::guard::autorun::is_autorun;
-use crate::limits::{CHUNK_MAX, LIST_MAX, READ_MAX, WRITE_MAX};
+use crate::limits::{CHUNK_MAX, READ_MAX, WRITE_MAX};
 use crate::paths::{check_rel, resolve, Access};
 use crate::proto::{ErrorCode, FromDoer};
 use crate::rules::{verdict, Level};
-use crate::sandbox::secrets::is_secret_name;
 use base64::Engine;
 use serde::Deserialize;
 use serde_json::json;
@@ -87,53 +86,6 @@ fn read_rules(
 		),
 		Level::Free => Ok(()),
 	}
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ListArgs {
-	folder: String,
-	path: String,
-}
-
-pub fn list(ctx: &Ctx, call: &Call) -> OpResult {
-	let a: ListArgs = args(&call.args)?;
-	let root = root_of(ctx, &a.folder)?;
-	check_rel(&a.path)?;
-	closed_if_missing(&root, &a.path, false)?;
-	let dir = resolve(&root, &a.path, Access::List)?;
-	if !dir.is_dir() {
-		return err(ErrorCode::Invalid, "that path is not a folder");
-	}
-	if !a.path.is_empty() {
-		read_rules(ctx, call, &root, &dir, &a.folder, &a.path, true)?;
-	}
-	let mut names: Vec<(String, fs::Metadata)> = fs::read_dir(&dir)
-		.map_err(|e| (ErrorCode::Failed, e.to_string()))?
-		.filter_map(Result::ok)
-		.filter_map(|e| Some((e.file_name().into_string().ok()?, e.path().symlink_metadata().ok()?)))
-		.filter(|(n, m)| !is_secret_name(n) && verdict(&root, &dir.join(n), m.is_dir()).read != Level::Deny)
-		.collect();
-	names.sort_by(|a, b| a.0.cmp(&b.0));
-	let truncated = names.len() > LIST_MAX;
-	names.truncate(LIST_MAX);
-	let entries: Vec<_> = names
-		.iter()
-		.map(|(n, m)| {
-			let ft = m.file_type();
-			let t = if ft.is_symlink() {
-				"link"
-			} else if ft.is_dir() {
-				"dir"
-			} else if ft.is_file() {
-				"file"
-			} else {
-				"other"
-			};
-			json!({"name": n, "type": t, "size": m.len(), "mtime": mtime(m)})
-		})
-		.collect();
-	Ok(json!({"entries": entries, "truncated": truncated}))
 }
 
 #[derive(Deserialize)]

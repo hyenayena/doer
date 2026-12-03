@@ -91,6 +91,10 @@ pub struct Snapshot {
 	files: BTreeMap<String, Seen>,
 	pub masks: Vec<PathBuf>,
 	pub write_denies: Vec<PathBuf>,
+	/// The part of `masks` and `write_denies` that is not from `.yenarules`: secret names, write-protected files. Seatbelt
+	/// takes only these and applies the rules as path rules, which also know their `!` exceptions.
+	pub secret_masks: Vec<PathBuf>,
+	pub protected_writes: Vec<PathBuf>,
 	pub autorun_paths: Vec<PathBuf>,
 	pub truncated: bool,
 }
@@ -155,6 +159,8 @@ impl Snapshot {
 			files: BTreeMap::new(),
 			masks: vec![],
 			write_denies: vec![],
+			secret_masks: vec![],
+			protected_writes: vec![],
 			autorun_paths: vec![],
 			truncated: false,
 		};
@@ -163,10 +169,16 @@ impl Snapshot {
 		s.truncated = walk(root, |rel, path, m| {
 			let segs: Vec<&str> = rel.split('/').collect();
 			if hidden(root, rel, path, m) {
+				if is_secret_name(segs.last().copied().unwrap_or("")) {
+					s.secret_masks.push(path.to_path_buf());
+				}
 				s.masks.push(path.to_path_buf());
 				return false;
 			}
 			let v = verdict(root, path, m.is_dir());
+			if is_write_protected(&segs) {
+				s.protected_writes.push(path.to_path_buf());
+			}
 			if is_write_protected(&segs) || v.write != Level::Free {
 				s.write_denies.push(path.to_path_buf());
 			}

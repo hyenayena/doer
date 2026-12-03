@@ -94,20 +94,32 @@ pub fn bash(ctx: &Ctx, call: &Call) -> OpResult {
 	}
 	let _slot = Slot;
 	let autorun = a.autorun == Some(true);
-	if f.confirm || autorun {
-		let extra = if autorun { " It may change autorun files." } else { "" };
-		ask(
-			ctx,
-			call,
-			&format!("Run in {}: {}?{extra}", clean(&f.name, 64), clean(&a.command, 300)),
-		)?;
-	}
+	let seatbelt = ctx.sandbox.name() == "seatbelt";
+	// Seatbelt applies every .yenarules as path rules, for files that exist and that do not yet; a pattern it cannot
+	// write exactly, or a folder too big to find them all in, refuses the command rather than run it with less.
+	let rules = if seatbelt { seatbelt_rules(&root)? } else { vec![] };
 	let base = private_tmp();
 	crate::fsutil::private_dir(&base).map_err(|e| (ErrorCode::Failed, e.to_string()))?;
 	let run_id = crate::fsutil::random_hex(6);
 	let tmp = base.join(format!("cmd-{run_id}"));
 	crate::fsutil::private_dir(&tmp).map_err(|e| (ErrorCode::Failed, e.to_string()))?;
 	let snap = Snapshot::take(&root, &base.join(format!("snap-{run_id}")));
+	// A command runs without asking, in the sandbox, unless it can reach the network (--net), the folder wants every
+	// command asked (--confirm), it may change autorun files (--autorun), or bubblewrap could not see the whole folder
+	// (it closes only the paths the walk found).
+	let partial = !seatbelt && snap.truncated;
+	if f.confirm || f.net || autorun || partial {
+		let why = [
+			(f.net, " It can use the network."),
+			(autorun, " It may change autorun files."),
+			(partial, " The folder is too big to apply every .yenarules in bash here."),
+		]
+		.iter()
+		.filter(|(on, _)| *on)
+		.map(|(_, t)| *t)
+		.collect::<String>();
+		ask(ctx, call, &format!("Run in {}: {}?{why}", clean(&f.name, 64), clean(&a.command, 300)))?;
+	}
 	let home = crate::platform::home().unwrap_or_else(|| PathBuf::from("/nonexistent"));
 	let mut secret_dirs: Vec<PathBuf> = HOME_SECRET_DIRS.iter().map(|s| home.join(s)).filter(|p| p.exists()).collect();
 	secret_dirs.extend(SYSTEM_SECRET_DIRS.iter().map(PathBuf::from).filter(|p| p.exists()));
@@ -117,7 +129,7 @@ pub fn bash(ctx: &Ctx, call: &Call) -> OpResult {
 			.flatten()
 			.filter(|p| p.exists()),
 	);
-	let mut write_denies = snap.write_denies.clone();
+	let mut write_denies = if seatbelt { snap.protected_writes.clone() } else { snap.write_denies.clone() };
 	if !autorun {
 		write_denies.extend(snap.autorun_paths.iter().cloned());
 	}
@@ -128,8 +140,9 @@ pub fn bash(ctx: &Ctx, call: &Call) -> OpResult {
 		net: f.net,
 		autorun_writable: autorun,
 		secret_dirs,
-		rule_masks: snap.masks.clone(),
+		rule_masks: if seatbelt { snap.secret_masks.clone() } else { snap.masks.clone() },
 		write_denies,
+		rules,
 		command: a.command.clone(),
 	};
 	let result = run_in(ctx, call, &spec, timeout);
@@ -141,6 +154,23 @@ pub fn bash(ctx: &Ctx, call: &Call) -> OpResult {
 		let reverted = if autorun || ctx.sandbox.name() == "seatbelt" { false } else { snap.revert(&changed) };
 		let shown: Vec<_> = changed.iter().take(AUTORUN_CHANGED_MAX).collect();
 		out["autorun"] = json!({"changed": shown, "reverted": reverted});
+	}
+	Ok(out)
+}
+
+/// The most entries walked to find every `.yenarules` of a folder.
+const RULES_WALK_MAX: usize = 500_000;
+
+fn seatbelt_rules(root: &std::path::Path) -> Result<Vec<crate::rules::SbplRule>, (ErrorCode, String)> {
+	let refuse = |why: String| (ErrorCode::Refused, format!("bash cannot apply .yenarules here: {why}"));
+	let mut out = vec![];
+	for file in crate::rules::rules_files(root, RULES_WALK_MAX).map_err(refuse)? {
+		let dir = file.parent().unwrap_or(root);
+		let text = std::fs::read(&file).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+		let too_big = std::fs::metadata(&file).map(|m| m.len() > crate::rules::RULES_MAX_BYTES).unwrap_or(true);
+		// Too big or unreadable counts as broken, which closes the folder, as verdict does.
+		let text = if too_big { "\0".to_string() } else { text };
+		out.extend(crate::rules::sbpl_rules(dir, &text).map_err(refuse)?);
 	}
 	Ok(out)
 }

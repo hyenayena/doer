@@ -51,6 +51,8 @@ struct Line {
 	folder_only: bool,
 	anchored: bool,
 	re: Regex,
+	// The same pattern in POSIX extended syntax for a Seatbelt profile, or why it cannot be written there exactly.
+	ere: Result<String, String>,
 }
 
 #[derive(Debug, Default)]
@@ -112,6 +114,108 @@ fn glob_segment(seg: &str) -> Result<String, String> {
 	Ok(src)
 }
 
+fn ere_escape(c: char) -> String {
+	if ".[]()*+?{}|^$\\".contains(c) {
+		format!("\\{c}")
+	} else {
+		c.to_string()
+	}
+}
+
+/// One glob segment as POSIX extended regex; Err when it cannot be written there exactly (a profile is a quoted
+/// literal, and inside POSIX brackets `\`, `[`, `]` and `^` mean other things than in the rules' own brackets).
+fn glob_segment_ere(seg: &str) -> Result<String, String> {
+	let c: Vec<char> = seg.chars().collect();
+	let mut src = String::new();
+	let mut i = 0;
+	while i < c.len() {
+		match c[i] {
+			'"' => return Err("a quote".into()),
+			ch if ch.is_control() => return Err("a control character".into()),
+			'\\' => {
+				i += 1;
+				let n = *c.get(i).ok_or("a trailing backslash")?;
+				if n == '"' || n.is_control() {
+					return Err("a quote".into());
+				}
+				src += &ere_escape(n);
+			}
+			'*' => {
+				while c.get(i + 1) == Some(&'*') {
+					i += 1;
+				}
+				src += "[^/]*";
+			}
+			'?' => src += "[^/]",
+			'[' => {
+				let mut j = i + 1;
+				let mut neg = false;
+				if matches!(c.get(j), Some('!') | Some('^')) {
+					neg = true;
+					j += 1;
+				}
+				let mut body = String::new();
+				let mut first = true;
+				while j < c.len() {
+					let d = c[j];
+					if d == ']' && !first {
+						break;
+					}
+					first = false;
+					if matches!(d, '\\' | '[' | ']' | '^' | '"') || d.is_control() {
+						return Err(format!("{d:?} inside [ ]"));
+					}
+					body.push(d);
+					j += 1;
+				}
+				if j >= c.len() || body.is_empty() {
+					return Err("an unclosed [".into());
+				}
+				src += &format!("[{}{body}]", if neg { "^" } else { "" });
+				i = j;
+			}
+			ch => src += &ere_escape(ch),
+		}
+		i += 1;
+	}
+	Ok(src)
+}
+
+/// The pattern's segments joined as `compile_line` does, with `seg` for one segment and `open` for a group.
+fn assemble(flat: &[&str], anchored: bool, data: bool, open: &str, seg: impl Fn(&str) -> Result<String, String>) -> Result<String, String> {
+	if !anchored {
+		return if flat[0] == "**" { Ok(".*".into()) } else { seg(flat[0]) };
+	}
+	let mut src = String::new();
+	let mut need_slash = false;
+	for (i, s) in flat.iter().enumerate() {
+		let (first, last) = (i == 0, i + 1 == flat.len());
+		if *s == "**" {
+			src += &if first && last {
+				".*".to_string()
+			} else if first {
+				format!("{open}.*/)?")
+			} else if last {
+				if data {
+					format!("{open}/.*)?")
+				} else {
+					"/.*".to_string()
+				}
+			} else {
+				format!("/{open}.*/)?")
+			};
+			need_slash = false;
+			continue;
+		}
+		if need_slash {
+			src.push('/');
+		}
+		src += &seg(s)?;
+		need_slash = true;
+	}
+	Ok(src)
+}
+
 /// Returns None for an `@` line (ignored on a machine).
 fn compile_line(text: &str) -> Result<Option<Line>, String> {
 	let mut p = text;
@@ -151,43 +255,8 @@ fn compile_line(text: &str) -> Result<Option<Line>, String> {
 			flat.push(s);
 		}
 	}
-	let src = if !anchored {
-		let only = flat[0];
-		if only == "**" {
-			".*".to_string()
-		} else {
-			glob_segment(only)?
-		}
-	} else {
-		let mut src = String::new();
-		let mut need_slash = false;
-		for (i, s) in flat.iter().enumerate() {
-			let (first, last) = (i == 0, i + 1 == flat.len());
-			if *s == "**" {
-				src += if first && last {
-					".*"
-				} else if first {
-					"(?:.*/)?"
-				} else if last {
-					if data {
-						"(?:/.*)?"
-					} else {
-						"/.*"
-					}
-				} else {
-					"/(?:.*/)?"
-				};
-				need_slash = false;
-				continue;
-			}
-			if need_slash {
-				src.push('/');
-			}
-			src += &glob_segment(s)?;
-			need_slash = true;
-		}
-		src
-	};
+	let src = assemble(&flat, anchored, data, "(?:", glob_segment)?;
+	let ere = assemble(&flat, anchored, data, "(", glob_segment_ere);
 	if data {
 		return Ok(None);
 	}
@@ -197,6 +266,7 @@ fn compile_line(text: &str) -> Result<Option<Line>, String> {
 		folder_only,
 		anchored,
 		re,
+		ere,
 	}))
 }
 
@@ -347,4 +417,85 @@ pub fn verdict(root: &Path, target: &Path, is_dir: bool) -> Verdict {
 		malformed: if hits[DENY_READ] { malformed } else { None },
 		rules_file,
 	}
+}
+
+/// A path bash may not touch, for a Seatbelt profile: `read` closes reading and writing, otherwise only writing.
+/// Denied when `regex` matches and none of `except` does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SbplRule {
+	pub read: bool,
+	pub regex: String,
+	pub except: Vec<String>,
+}
+
+/// The rules of one `.yenarules` file in `dir` (a real path) as Seatbelt rules. `ask` sections count as `deny`: bash
+/// cannot stop to ask, so a command never touches those paths (doer read and write still ask). As in `decide`, within
+/// a section the last matching line wins, so a pattern denies unless a later `!` pattern of that section matches.
+/// A file that does not parse closes its whole folder, as `verdict` does. Err when a pattern cannot be written exactly.
+pub fn sbpl_rules(dir: &Path, text: &str) -> Result<Vec<SbplRule>, String> {
+	let d = dir.to_string_lossy();
+	if d.contains('"') || d.chars().any(char::is_control) {
+		return Err(format!("{d}: a folder name with a quote or control character"));
+	}
+	let base: String = d.chars().map(ere_escape).collect();
+	let sections = match parse(text) {
+		Ok(s) => s,
+		Err(_) => {
+			return Ok(vec![SbplRule {
+				read: true,
+				regex: format!("^{base}(/.*)?$"),
+				except: vec![],
+			}])
+		}
+	};
+	let full = |l: &Line| -> Result<String, String> {
+		let ere = l.ere.clone().map_err(|e| format!("{d}/{RULES_FILE}: a pattern bash cannot apply ({e})"))?;
+		let place = if l.anchored { format!("^{base}/{ere}") } else { format!("^{base}/(.*/)?{ere}") };
+		// An exception for a folder only (`!name/`) must not reopen a file of that name: it covers what is inside.
+		Ok(if l.neg && l.folder_only { format!("{place}/.*$") } else { format!("{place}(/.*)?$") })
+	};
+	let mut out = vec![];
+	for (i, lines) in sections.0.iter().enumerate() {
+		let read = match i {
+			DENY_READ | ASK_READ => true,
+			DENY_WRITE | ASK_WRITE => false,
+			_ => continue,
+		};
+		for (k, l) in lines.iter().enumerate() {
+			if l.neg {
+				continue;
+			}
+			let except = lines[k + 1..].iter().filter(|e| e.neg).map(&full).collect::<Result<Vec<_>, _>>()?;
+			out.push(SbplRule { read, regex: full(l)?, except });
+		}
+	}
+	Ok(out)
+}
+
+/// Every `.yenarules` under `root` (real path), not following symlinks and skipping `.git` and `node_modules`.
+/// Err past `max` entries: then the rules cannot all be known.
+pub fn rules_files(root: &Path, max: usize) -> Result<Vec<PathBuf>, String> {
+	let mut out = vec![];
+	let mut stack = vec![root.to_path_buf()];
+	let mut seen = 0usize;
+	while let Some(dir) = stack.pop() {
+		let Ok(rd) = fs::read_dir(&dir) else { continue };
+		for e in rd.filter_map(Result::ok) {
+			seen += 1;
+			if seen > max {
+				return Err(format!("the folder holds more than {max} entries"));
+			}
+			let name = e.file_name();
+			let Ok(ft) = e.file_type() else { continue };
+			if ft.is_dir() {
+				if name != ".git" && name != "node_modules" {
+					stack.push(e.path());
+				}
+			} else if ft.is_file() && name == RULES_FILE {
+				out.push(e.path());
+			}
+		}
+	}
+	out.sort();
+	Ok(out)
 }

@@ -23,6 +23,7 @@ fn spec(t: &TempDir, command: &str) -> CommandSpec {
 		secret_dirs: vec![home.join(".ssh")],
 		rule_masks: vec![],
 		write_denies: vec![],
+		rules: vec![],
 		command: command.into(),
 	}
 }

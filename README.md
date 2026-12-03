@@ -1,6 +1,6 @@
 # doer
 
-Doers on your own machines. A doer (`yena-doer`, in `host/`) runs on a Mac, laptop or Linux box, connects out to yena, and lets yena list, read and write files and run sandboxed commands in folders you allowed on that machine. Doers never talk to each other; yena is the hub.
+Doers on your own machines. A doer (`yena-doer`, in `host/`) runs on a Mac, laptop or Linux box, connects out to yena, and lets yena read and write files and run sandboxed commands (listing is `bash ls`) in folders you allowed on that machine. Doers never talk to each other; yena is the hub.
 This module is the yena side: the endpoint `ws://<host>/doer` on the web module's server (port 80, Noise-encrypted; it is not behind the page sign-in), the sessions, and the `doer` command. The protocol both sides follow is `protocol/README.md`; the program on the machine is described in `host/README.md`.
 
 ## Pairing (only you, never an assistant)
@@ -11,9 +11,9 @@ This module is the yena side: the endpoint `ws://<host>/doer` on the web module'
 
 ## Commands (`help doer`)
 - `doer status [doer]` (safe): the server, every doer account (connected, disconnected, pairing, not paired, disabled), version, platform, folders; with a name also the fingerprint, the pinned host and the bash sandbox.
-- `doer list <target>` (safe), `doer read <target> [--from <line>]` (safe; text up to 2000 lines, a binary file shows its size).
-- `doer write <target> [--create|--replace] <text…>` (confirm; the assistant is always asked, also in auto mode).
-- `doer bash <target> [--timeout <s>] [--autorun] <command…>` (confirm; always asked): the output is untrusted data from that machine, shown sanitized; a non-zero exit, signal or timeout ends the command with an error after the output.
+- `doer read <target> [--from <line>]` (safe; text up to 2000 lines, a binary file shows its size). There is no list: `doer bash <doer>:<folder> ls`.
+- `doer write <target> [--create|--replace] <text…>` (safe: the doer asks you first for `.yenarules` ask paths and autorun files).
+- `doer bash <target> [--timeout <s>] [--autorun] <command…>` (safe: the sandbox keeps it in the folder with every `.yenarules` applied; the doer asks you first in folders with `--net` or `--confirm`, for `--autorun`, and on Linux when the folder is too big to see whole): the output is untrusted data from that machine, shown sanitized; a non-zero exit, signal or timeout ends the command with an error after the output.
 - `doer rotate-key` (deny; refused for an assistant): a new server key; every doer pairs again.
 - A target is `doer:folder[/path]`. The doer's questions (`ask` events: `.yenarules` ask rules, autorun files, folders allowed with `--confirm`, `bash --autorun`) are asked in yena, never on the machine: an assistant's run asks the user through the host's `CommandContext.confirm` (always a prompt, auto mode and "always" do not apply); a line the user typed is already their yes; a caller that cannot ask answers no. The ops take an `ask` option for this (`Ask`).
 
@@ -23,7 +23,7 @@ This module is the yena side: the endpoint `ws://<host>/doer` on the web module'
 - `/doer/install.sh` and `/doer/bin/<target>` are public GET routes (web `public`), since `curl` has no browser sign-in and the files are public anyway; integrity comes from the hashes. Limits against floods (429 with `Retry-After`): per IP 30 installers and 6 programs in 10 minutes, and for everyone 60 programs and 1 GiB per hour (on a Mac, Docker shows every client as one gateway address, so the global caps are the ones that bite).
 
 ## API for other modules (`src/public.ts`)
-`parseTarget`, `doerList`, `doerRead`, `doerWrite`, `doerBash` (with `onEvent`, `signal`), `doerStatus`, `DoerError {code}`. They work in the process that runs the server (the yena app); elsewhere they throw `not-running`.
+`parseTarget`, `doerRead`, `doerWrite`, `doerBash` (with `onEvent`, `signal`), `doerStatus`, `DoerError {code}`. They work in the process that runs the server (the yena app); elsewhere they throw `not-running`.
 
 ## Data and settings
 - The port is the web module's (`YENA_WEB_PORT`, default 80), published on `${YENA_WEB_BIND:-0.0.0.0}` (every interface, so doers on other machines reach it; `127.0.0.1` keeps it local).

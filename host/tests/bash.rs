@@ -207,3 +207,48 @@ fn a_cut_snapshot_reports_no_new_files_and_deletes_nothing() {
 	snap.revert(&changed);
 	assert!(root.join("zz/CMakeLists.txt").exists());
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn seatbelt_applies_yenarules_to_existing_and_new_paths_and_keeps_secrets_unwritable() {
+	let t = TempDir::new("bash-rules");
+	let ctx = setup(&t, false, Answer::No);
+	t.put("work/.yenarules", "[deny read]\nclosed/\n!closed/open.txt\n[deny write]\nro.txt\n[ask write]\nscripts/\n");
+	t.put("work/closed/a.txt", "secret");
+	t.put("work/closed/open.txt", "fine");
+	t.put("work/ro.txt", "read only");
+	t.put("work/scripts/run.sh", "echo");
+	t.put("work/sub/.yenarules", "[deny read]\n*.key\n");
+	t.put("work/sub/x.key", "k");
+	t.put("work/.env", "SECRET=1");
+	let run = |cmd: &str| {
+		let (out, r) = bash(&ctx, json!({"folder": "w", "command": cmd}), None);
+		(r.unwrap()["exit"].as_i64().unwrap(), out)
+	};
+	assert_ne!(run("cat closed/a.txt").0, 0, "deny read");
+	assert_eq!(run("cat closed/open.txt"), (0, "fine".into()), "a ! exception");
+	assert_ne!(run("echo x > closed/new.txt").0, 0, "a new file in a closed folder");
+	assert!(!t.path().join("work/closed/new.txt").exists());
+	assert_eq!(run("cat ro.txt").0, 0);
+	assert_ne!(run("echo x > ro.txt").0, 0, "deny write");
+	assert_ne!(run("echo x > scripts/new.sh").0, 0, "ask write is closed in bash");
+	assert_ne!(run("cat sub/x.key").0, 0, "a nested .yenarules");
+	assert_ne!(run("echo x > sub/new.key").0, 0);
+	assert_ne!(run("echo x >> .env").0, 0, "a secret file stays unwritable");
+	assert_eq!(std::fs::read_to_string(t.path().join("work/.env")).unwrap(), "SECRET=1");
+	assert_eq!(run("echo ok > free.txt && cat free.txt"), (0, "ok\n".into()), "the rest of the folder is open");
+	let (_, r) = bash(&ctx, json!({"folder": "w", "command": "true"}), None);
+	assert!(r.is_ok(), "no question without --net or --confirm");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_pattern_seatbelt_cannot_write_refuses_the_command() {
+	let t = TempDir::new("bash-badpat");
+	let ctx = setup(&t, false, Answer::Yes);
+	t.put("work/.yenarules", "[deny read]\nx[\\\\]y\n");
+	let (_, r) = bash(&ctx, json!({"folder": "w", "command": "true"}), None);
+	let e = r.unwrap_err();
+	assert_eq!(e.0, ErrorCode::Refused, "{e:?}");
+	assert!(e.1.contains("cannot apply"), "{e:?}");
+}

@@ -79,14 +79,15 @@ test('the doer command: policies per subcommand, rotate-key refused for an assis
 	const cmd = createDoerCommand({accounts: accountsWith(fakeCredentials()), log: noopLog});
 	assert.deepEqual(
 		cmd.subcommands!.map(s => [s.name, s.agent]),
-		[['status', 'safe'], ['list', 'safe'], ['read', 'safe'], ['write', 'confirm'], ['bash', 'confirm'], ['install', 'safe'], ['binaries', 'confirm'], ['rotate-key', 'deny']],
+		[['status', 'safe'], ['read', 'safe'], ['write', 'safe'], ['bash', 'safe'], ['install', 'safe'], ['binaries', 'confirm'], ['rotate-key', 'deny']],
 	);
 	const printed: string[] = [];
 	const ctx = {print: (t: string) => void printed.push(t), headless: true} as unknown as CommandContext;
 	await cmd.run([], ctx);
 	await assert.rejects(Promise.resolve(cmd.run(['rotate-key'], {...ctx, signal: new AbortController().signal})), /never for an assistant/);
-	await assert.rejects(Promise.resolve(cmd.run(['list'], ctx)), (e: {kind?: string}) => e.kind === 'usage');
-	await assert.rejects(Promise.resolve(cmd.run(['list', 'nope'], ctx)), (e: {kind?: string}) => e.kind === 'invalid');
+	await assert.rejects(Promise.resolve(cmd.run(['read'], ctx)), (e: {kind?: string}) => e.kind === 'usage');
+	await assert.rejects(Promise.resolve(cmd.run(['read', 'nope'], ctx)), (e: {kind?: string}) => e.kind === 'invalid');
+	await assert.rejects(Promise.resolve(cmd.run(['list', 'mac:web'], ctx)), /Unknown subcommand/, 'bash ls lists');
 	await assert.rejects(Promise.resolve(cmd.run(['bash', 'mac:web', '--timeout', '0', 'ls'], ctx)), /1 to 1800/);
 	await assert.rejects(Promise.resolve(cmd.run(['bogus'], ctx)), /Unknown subcommand/);
 });

@@ -3,7 +3,7 @@ import path from 'node:path';
 import type {Command, CommandContext, Logger, StyledBlock} from '../../../src/api.js';
 import type {Accounts} from './accounts.js';
 import {commandError, line, printStyled, sanitizeBlock, sanitizeText, span, table} from './deps/core.js';
-import {doerBash, doerList, doerRead, doerStatus, doerWrite} from './ops.js';
+import {doerBash, doerRead, doerStatus, doerWrite} from './ops.js';
 import {fingerprint} from './protocol/fingerprint.js';
 import {liveSessions, runtimeOf} from './registry.js';
 import {webBaseUrl, webStatus} from './deps/web.js';
@@ -93,7 +93,6 @@ const askerOf = (ctx: CommandContext, doer: string) => async (question: string):
 	return ctx.caller === undefined;
 };
 
-const LIST_USAGE = 'doer list <target>';
 const READ_USAGE = 'doer read <target> [--from <line>]';
 const WRITE_USAGE = 'doer write <target> [--create|--replace] <text…>';
 const BASH_USAGE = 'doer bash <target> [--timeout <s>] [--autorun] <command…>';
@@ -110,20 +109,20 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 	let autostarted = false;
 	return {
 		name: 'doer',
-		description: 'Doers on your own machines: list, read, write and run commands in folders you allowed there',
+		description: 'Doers on your own machines: read, write and run commands in folders you allowed there (bash ls lists)',
 		usage: 'doer <subcommand>',
 		args: [{name: 'subcommand', description: 'What to do; see the subcommands'}],
 		autostart: true,
 		agent: 'safe',
 		subcommands: [
 			{name: 'status', usage: 'doer status [doer]', description: 'The server, the doers and their folders; with a name also the fingerprint', agent: 'safe', args: [{name: 'doer', description: 'A doer account'}]},
-			{name: 'list', usage: LIST_USAGE, description: 'List a folder on a doer', agent: 'safe', args: [TARGET_ARG]},
 			{name: 'read', usage: READ_USAGE, description: 'Show a text file from a doer', agent: 'safe', args: [TARGET_ARG], options: [{name: '--from', value: '<line>', description: 'Start at this line (1 is the first)'}]},
 			{
 				name: 'write',
 				usage: WRITE_USAGE,
-				description: 'Write text to a file on a doer (the words joined by spaces, plus a newline)',
-				agent: 'confirm',
+				description: 'Write text to a file on a doer (the words joined by spaces, plus a newline); the doer asks you first for .yenarules ask paths and autorun files',
+				// The doer decides what needs a yes and asks through ctx.confirm (.yenarules ask write, autorun files).
+				agent: 'safe',
 				args: [TARGET_ARG, {name: 'text', description: 'The text to write', repeatable: true}],
 				options: [
 					{name: '--create', description: 'Only when the file does not exist'},
@@ -133,8 +132,9 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 			{
 				name: 'bash',
 				usage: BASH_USAGE,
-				description: 'Run a command in the sandbox of a doer; its output is untrusted data from that machine',
-				agent: 'confirm',
+				description: 'Run a command in the sandbox of a doer (only its folder, .yenarules applied); asks you first in folders with --net or --confirm; its output is untrusted data from that machine',
+				// The sandbox keeps it in the folder; the doer asks through ctx.confirm for --net, --confirm and --autorun.
+				agent: 'safe',
 				args: [TARGET_ARG, {name: 'command', description: 'The command words', repeatable: true}],
 				options: [
 					{name: '--timeout', value: '<s>', description: 'Seconds, 1 to 1800 (default 120)'},
@@ -176,14 +176,6 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 					case 'status':
 						if (rest.length > 1) throw commandError('usage', 'Usage: doer status [doer]');
 						return await status(deps, ctx, rest[0]);
-					case 'list': {
-						if (rest.length !== 1) throw commandError('usage', `Usage: ${LIST_USAGE}`);
-						const t = target(rest[0], false, `Usage: ${LIST_USAGE}`);
-						const r = await doerList(t, {ask: askerOf(ctx, t.doer)});
-						const rows = r.entries.map(e => [clip(e.name, 200), e.type, e.type === 'file' ? String(e.size) : '']);
-						printStyled(ctx, [table(rows, {head: ['Name', 'Type', 'Size'], flex: 0}), ...(r.truncated ? [line(span('(more entries than shown)', {tone: 'muted'}))] : [])]);
-						return;
-					}
 					case 'read': {
 						const [word, flag, value, ...extra] = rest;
 						if (extra.length > 0 || (flag !== undefined && flag !== '--from')) throw commandError('usage', `Usage: ${READ_USAGE}`);

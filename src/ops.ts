@@ -7,12 +7,6 @@ import {DoerError, type CallEvent} from './session.js';
 export type Ask = (question: string) => Promise<boolean>;
 import type {Target} from './target.js';
 
-export type Entry = {name: string; type: 'file' | 'dir' | 'link' | 'other'; size: number; mtime: number};
-
-export async function doerList(t: Target, o: {ask?: Ask} = {}): Promise<{entries: Entry[]; truncated: boolean}> {
-	const r = await (await sessionOf(t.doer)).call('list', {folder: t.folder, path: t.path}, {...(o.ask && {ask: o.ask})});
-	return {entries: (r.data['entries'] as Entry[]) ?? [], truncated: r.data['truncated'] === true};
-}
 
 export async function doerRead(t: Target, opts: {offset?: number; length?: number; ask?: Ask} = {}): Promise<{bytes: Buffer; size: number; eof: boolean}> {
 	const r = await (await sessionOf(t.doer)).call('read', {folder: t.folder, path: t.path, ...(opts.offset !== undefined && {offset: opts.offset}), ...(opts.length !== undefined && {length: opts.length})}, {...(opts.ask && {ask: opts.ask})});

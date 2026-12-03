@@ -10,6 +10,7 @@ fn spec() -> CommandSpec {
 		secret_dirs: vec![PathBuf::from("/home/u/.ssh")],
 		rule_masks: vec![PathBuf::from("/work/x/.env")],
 		write_denies: vec![PathBuf::from("/work/x/package.json")],
+		rules: vec![],
 		command: "true".into(),
 		..Default::default()
 	}
