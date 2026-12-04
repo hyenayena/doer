@@ -113,6 +113,8 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 		usage: 'doer <subcommand>',
 		args: [{name: 'subcommand', description: 'What to do; see the subcommands'}],
 		autostart: true,
+		// Runs in the background service when one runs (host Command.service): one per container, shared by every window.
+		service: true,
 		agent: 'safe',
 		subcommands: [
 			{name: 'status', usage: 'doer status [doer]', description: 'The server, the doers and their folders; with a name also the fingerprint', agent: 'safe', args: [{name: 'doer', description: 'A doer account'}]},
