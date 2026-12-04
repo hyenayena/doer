@@ -1,4 +1,3 @@
-import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import type {Command, CommandContext, Logger, StyledBlock} from '../../../src/api.js';
 import type {Accounts} from './accounts.js';
@@ -7,8 +6,8 @@ import {doerBash, doerRead, doerStatus, doerWrite} from './ops.js';
 import {fingerprint} from './protocol/fingerprint.js';
 import {liveSessions, runtimeOf} from './registry.js';
 import {webBaseUrl, webStatus} from './deps/web.js';
-import {buildNative} from './install/build.js';
-import {fetchRelease, type Fetcher} from './install/fetch.js';
+import {buildNative, SOURCES_DIR} from './install/build.js';
+import {fetchRelease, YENADOER_VERSION, type Fetcher} from './install/fetch.js';
 import {installCommand, installScript, normalizeBase, sha256} from './install/script.js';
 import type {BinaryStore} from './install/store.js';
 import type {InstallTokens} from './install/tokens.js';
@@ -16,7 +15,7 @@ import {DoerError} from './session.js';
 import {parseTarget} from './target.js';
 import {OutputTail} from './output.js';
 
-export type DoerCommandDeps = {accounts: Accounts; log: Logger; binaries?: BinaryStore; installTokens?: InstallTokens; moduleDir?: string; fetcher?: Fetcher; build?: typeof buildNative};
+export type DoerCommandDeps = {accounts: Accounts; log: Logger; binaries?: BinaryStore; installTokens?: InstallTokens; fetcher?: Fetcher; build?: typeof buildNative};
 
 const READ_LINES = 2000;
 const READ_BYTES = 256 * 1024;
@@ -94,17 +93,11 @@ const askerOf = (ctx: CommandContext, doer: string) => async (question: string):
 	return ctx.caller === undefined;
 };
 
+const BINARIES_USAGE = 'Usage: doer binaries [fetch [<version>] | build [<dir>]]';
 const READ_USAGE = 'doer read <target> [--from <line>]';
 const WRITE_USAGE = 'doer write <target> [--create|--replace] <text…>';
 const BASH_USAGE = 'doer bash <target> [--timeout <s>] [--autorun] <command…>';
 const TARGET_ARG = {name: 'target', description: 'doer:folder[/path]: a doer account, a folder allowed on that machine, a path inside it (bash: doer:folder)'};
-
-function hostVersion(moduleDir: string | undefined): string {
-	if (!moduleDir) throw commandError('usage', 'Name the version: doer binaries fetch <x.y.z>');
-	const m = /^version\s*=\s*"([^"]+)"/m.exec(readFileSync(path.join(moduleDir, 'host', 'Cargo.toml'), 'utf8'));
-	if (!m) throw commandError('usage', 'Name the version: doer binaries fetch <x.y.z>');
-	return m[1] as string;
-}
 
 export function createDoerCommand(deps: DoerCommandDeps): Command {
 	let autostarted = false;
@@ -155,12 +148,12 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 			},
 			{
 				name: 'binaries',
-				usage: 'doer binaries [<action>] [<version>]',
+				usage: 'doer binaries [<action>] [<value>]',
 				description: 'The yenadoer programs yena hands out; fetch them from a release or build this machine\'s',
 				agent: 'confirm',
 				args: [
-					{name: 'action', description: 'fetch: download a release from GitHub (checked against its SHA256SUMS); build: cargo build for this Linux'},
-					{name: 'version', description: 'The release, x.y.z (default: the version of modules/doer/host)'},
+					{name: 'action', description: 'fetch: download a release of yenadoer from GitHub (checked against its SHA256SUMS); build: cargo build of a yenadoer checkout for this Linux'},
+					{name: 'value', description: `fetch: the release, x.y.z (default ${YENADOER_VERSION}); build: the folder of the sources (default ${SOURCES_DIR})`},
 				],
 			},
 			{name: 'rotate-key', usage: 'doer rotate-key', description: "Make a new server key; every doer pairs again (only you can run it)", agent: 'deny'},
@@ -262,21 +255,22 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 						const store = deps.binaries;
 						if (!store) throw commandError('failed', 'the doer module is not set up for installs');
 						const [action, version, ...extra] = rest;
-						if (extra.length > 0) throw commandError('usage', 'Usage: doer binaries [fetch [<version>] | build]');
+						if (extra.length > 0) throw commandError('usage', BINARIES_USAGE);
 						if (action === 'fetch') {
-							const v = version ?? hostVersion(deps.moduleDir);
+							const v = version ?? YENADOER_VERSION;
 							const added = await fetchRelease(store, v, ...(deps.fetcher ? [deps.fetcher] : []));
 							ctx.print(`Fetched yenadoer ${v}: ${added.map(b => b.target).join(', ')}`);
 							return;
 						}
 						if (action === 'build') {
-							if (version !== undefined || !deps.moduleDir) throw commandError('usage', 'Usage: doer binaries build');
-							ctx.print('Building yenadoer with cargo (a few minutes the first time)…');
-							const b = await (deps.build ?? buildNative)(store, deps.moduleDir, ctx.signal);
+							const dir = version ?? SOURCES_DIR;
+							if (!path.isAbsolute(dir)) throw commandError('usage', 'Give the sources folder as an absolute path, e.g. /workplace/yenadoer');
+							ctx.print(`Building yenadoer from ${dir} with cargo (a few minutes the first time)…`);
+							const b = await (deps.build ?? buildNative)(store, dir, ctx.signal);
 							ctx.print(`Built yenadoer ${b.version} for ${b.target} (${(b.size / 1024 / 1024).toFixed(1)} MiB)`);
 							return;
 						}
-						if (action !== undefined) throw commandError('usage', 'Usage: doer binaries [fetch [<version>] | build]');
+						if (action !== undefined) throw commandError('usage', BINARIES_USAGE);
 						const list = store.list();
 						if (list.length === 0) return ctx.print('No yenadoer programs yet: doer binaries fetch (a release) or doer binaries build (this Linux)');
 						printStyled(ctx, [table(list.map(b => [b.target, b.version, b.source, `${(b.size / 1024 / 1024).toFixed(1)} MiB`, b.sha256.slice(0, 16)]), {head: ['System', 'Version', 'From', 'Size', 'SHA-256'], flex: 0})]);

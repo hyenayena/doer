@@ -2,7 +2,7 @@ import {LIMITS} from '../limits.js';
 
 type Pattern = {id: string; re: RegExp; entropy?: true};
 
-// The same ids and shapes as protocol/README.md and host/src/scan.rs.
+// The same ids and shapes as protocol/README.md and src/scan.rs of yenadoer.
 const PATTERNS: Pattern[] = [
 	{id: 'pem-private-key', re: /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----/},
 	{id: 'aws-access-key', re: /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/},

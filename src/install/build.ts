@@ -1,15 +1,25 @@
 import {execFile} from 'node:child_process';
-import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import type {BinaryInfo, BinaryStore} from './store.js';
 import {nativeLinuxTarget} from './targets.js';
+import {YENADOER_REPO} from './fetch.js';
 
-/** Builds yenadoer for the container's own Linux target with cargo (in the image since AGENT-12) and stores it. */
-export async function buildNative(store: BinaryStore, moduleDir: string, signal?: AbortSignal): Promise<BinaryInfo> {
+/** Where "doer binaries build" looks for the sources by default: a checkout of yenadoer next to yena. */
+export const SOURCES_DIR = '/workplace/yenadoer';
+
+/**
+ * Builds yenadoer from a checkout of its sources (its own repository) for the container's own Linux target with cargo
+ * (in the image since AGENT-12) and stores it.
+ */
+export async function buildNative(store: BinaryStore, sourceDir: string, signal?: AbortSignal): Promise<BinaryInfo> {
 	const target = nativeLinuxTarget();
 	if (!target) throw new Error(`No yenadoer target for this machine (${process.arch})`);
-	const manifest = path.join(moduleDir, 'host', 'Cargo.toml');
+	const manifest = path.join(sourceDir, 'Cargo.toml');
+	if (!existsSync(manifest) || !/^name\s*=\s*"yenadoer"/m.test(readFileSync(manifest, 'utf8'))) {
+		throw new Error(`No yenadoer sources in ${sourceDir}: git clone ${YENADOER_REPO}.git there (the projects folder), or doer binaries fetch`);
+	}
 	const version = /^version\s*=\s*"([^"]+)"/m.exec(readFileSync(manifest, 'utf8'))?.[1] ?? '0.0.0';
 	const out = mkdtempSync(path.join(tmpdir(), 'yenadoer-build-'));
 	try {

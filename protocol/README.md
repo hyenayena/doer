@@ -1,7 +1,7 @@
 # yenadoer protocol v1
 
-The contract between `yenadoer` (the program on the user's machine, `host/`) and the `doer` module on the yena server (`src/`).
-This file is normative; `vectors.json` holds byte-exact test vectors that both sides check (`host/tests/protocol_vectors.rs` generates it, and its normal test fails when the file drifts from the code).
+The contract between `yenadoer` (the program on the user's machine: this repository, https://github.com/hyenayena/yenadoer) and the `doer` module on the yena server (https://github.com/hyenayena/doer).
+This file is normative; `vectors.json` holds byte-exact test vectors that both sides check (`tests/protocol_vectors.rs` of yenadoer generates it, and its normal test fails when the file drifts from the code).
 Neither side changes this folder alone.
 
 ## Roles

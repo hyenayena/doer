@@ -1,6 +1,0 @@
-yenadoer
-Copyright (c) the yena authors.
-
-host/src/sandbox/seatbelt.rs follows the shape of the macOS sandbox profile of
-anthropics/sandbox-runtime (https://github.com/anthropics/sandbox-runtime),
-licensed under the Apache License, Version 2.0.

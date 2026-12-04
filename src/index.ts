@@ -11,7 +11,6 @@ import {upgradeHandler} from './ws/http.js';
 import {registerInstallRoutes} from './install/routes.js';
 import {BinaryStore} from './install/store.js';
 import {InstallTokens} from './install/tokens.js';
-import {fileURLToPath} from 'node:url';
 import {RateGate} from './ws/rate.js';
 
 const VERSION = '0.3.0';
@@ -32,7 +31,7 @@ const plugin: ModulePlugin = host => {
 	const installTokens = new InstallTokens();
 	registerInstallRoutes(binaries, log, installTokens);
 	log.debug('plugin loaded');
-	return [createDoerCommand({accounts, log, binaries, installTokens, moduleDir: fileURLToPath(new URL('..', import.meta.url))})];
+	return [createDoerCommand({accounts, log, binaries, installTokens})];
 };
 
 export default plugin;

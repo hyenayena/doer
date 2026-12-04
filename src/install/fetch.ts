@@ -2,7 +2,11 @@ import {createHash} from 'node:crypto';
 import {BINARY_MAX, type BinaryInfo, type BinaryStore} from './store.js';
 import {isTarget, TARGETS} from './targets.js';
 
-export const RELEASES = 'https://github.com/hyenayena/doer/releases/download';
+/** yenadoer lives in its own repository; its releases carry the programs and their SHA256SUMS. */
+export const YENADOER_REPO = 'https://github.com/hyenayena/yenadoer';
+export const RELEASES = `${YENADOER_REPO}/releases/download`;
+/** The yenadoer release this module speaks with (protocol v1): what "doer binaries fetch" takes by default. */
+export const YENADOER_VERSION = '0.4.0';
 const TIMEOUT_MS = 120_000;
 
 export type Fetcher = (url: string) => Promise<{ok: boolean; status: number; bytes(): Promise<Buffer>}>;

@@ -4,7 +4,6 @@
 	"type": "module",
 	"scripts": {
 		"typecheck": "tsc -p . && tsc -p tests",
-		"test": "node --import tsx --test \"tests/**/*.test.ts\"",
-		"test:cargo": "cargo test --locked --manifest-path host/Cargo.toml"
+		"test": "node --import tsx --test \"tests/**/*.test.ts\""
 	}
 }

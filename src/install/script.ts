@@ -42,7 +42,7 @@ token='${token}'
 os=$(uname -s); arch=$(uname -m)
 case "$os/$arch" in
 ${cases}
-	*) echo "yena has no yenadoer for $os/$arch. In yena: doer binaries (fetch or build one), or build from source (modules/doer/host)." >&2; exit 1 ;;
+	*) echo "yena has no yenadoer for $os/$arch. In yena: doer binaries (fetch or build one), or build from source (https://github.com/hyenayena/yenadoer)." >&2; exit 1 ;;
 esac
 if [ "$(id -u)" = 0 ] && [ "\${YENADOER_INSTALL_AS_ROOT:-}" != 1 ]; then echo "Run this as your own user, not root: yenadoer refuses to run as root." >&2; exit 1; fi
 dir="\${YENADOER_DIR:-$HOME/.local/bin}"
