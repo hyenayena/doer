@@ -10,6 +10,7 @@ import {MetaStore} from './store.js';
 import {upgradeHandler} from './ws/http.js';
 import {registerInstallRoutes} from './install/routes.js';
 import {BinaryStore} from './install/store.js';
+import {InstallTokens} from './install/tokens.js';
 import {fileURLToPath} from 'node:url';
 import {RateGate} from './ws/rate.js';
 
@@ -28,9 +29,10 @@ const plugin: ModulePlugin = host => {
 		}),
 	});
 	const binaries = new BinaryStore(host.dataDir);
-	registerInstallRoutes(binaries, log);
+	const installTokens = new InstallTokens();
+	registerInstallRoutes(binaries, log, installTokens);
 	log.debug('plugin loaded');
-	return [createDoerCommand({accounts, log, binaries, moduleDir: fileURLToPath(new URL('..', import.meta.url))})];
+	return [createDoerCommand({accounts, log, binaries, installTokens, moduleDir: fileURLToPath(new URL('..', import.meta.url))})];
 };
 
 export default plugin;

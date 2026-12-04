@@ -11,11 +11,12 @@ import {buildNative} from './install/build.js';
 import {fetchRelease, type Fetcher} from './install/fetch.js';
 import {installCommand, installScript, normalizeBase, sha256} from './install/script.js';
 import type {BinaryStore} from './install/store.js';
+import type {InstallTokens} from './install/tokens.js';
 import {DoerError} from './session.js';
 import {parseTarget} from './target.js';
 import {OutputTail} from './output.js';
 
-export type DoerCommandDeps = {accounts: Accounts; log: Logger; binaries?: BinaryStore; moduleDir?: string; fetcher?: Fetcher; build?: typeof buildNative};
+export type DoerCommandDeps = {accounts: Accounts; log: Logger; binaries?: BinaryStore; installTokens?: InstallTokens; moduleDir?: string; fetcher?: Fetcher; build?: typeof buildNative};
 
 const READ_LINES = 2000;
 const READ_BYTES = 256 * 1024;
@@ -241,7 +242,7 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 						return;
 					}
 					case 'install': {
-						if (!deps.binaries) throw commandError('failed', 'the doer module is not set up for installs');
+						if (!deps.binaries || !deps.installTokens) throw commandError('failed', 'the doer module is not set up for installs');
 						if (rest.length !== 0 && !(rest.length === 2 && rest[0] === '--url')) throw commandError('usage', 'Usage: doer install [--url <address>]');
 						let base: string;
 						try {
@@ -252,8 +253,9 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 						const list = deps.binaries.list();
 						if (list.length === 0) throw commandError('failed', 'yena has no yenadoer programs to hand out yet: doer binaries fetch (from a release) or doer binaries build (this Linux)');
 						ctx.print(`On the machine, as your own user (systems: ${list.map(b => b.target).join(', ')}):`);
-						ctx.print(installCommand(base, sha256(installScript(base, list))));
-						printStyled(ctx, [line(span('The line checks the installer against this hash, and the installer checks the program; a changed download installs nothing. Then: yenadoer pair, account add <name> --kind doer, account secret <name> code.', {tone: 'muted'}))]);
+						const token = deps.installTokens.issue();
+						ctx.print(installCommand(base, token, sha256(installScript(base, list, token))));
+						printStyled(ctx, [line(span('The line works for an hour (a few tries) and only from it can the installer and the program be downloaded. It checks the installer against this hash, and the installer checks the program; a changed download installs nothing. Then: yenadoer pair, account add <name> --kind doer, account secret <name> code.', {tone: 'muted'}))]);
 						return;
 					}
 					case 'binaries': {

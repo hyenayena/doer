@@ -42,13 +42,21 @@ test('frames: binary is read, text 1003, unmasked or fragmented 1002, oversize 1
 test('the rate gate caps sockets per IP and blocks after failed handshakes', () => {
 	let now = 0;
 	const g = new RateGate(() => now);
-	for (let i = 0; i < 4; i++) assert.ok(g.admit('1.1.1.1'));
-	assert.equal(g.admit('1.1.1.1'), false, 'four unauthenticated sockets per IP');
-	for (let i = 0; i < 4; i++) g.release('1.1.1.1');
+	for (let i = 0; i < 2; i++) assert.ok(g.admit('1.1.1.1'));
+	assert.equal(g.admit('1.1.1.1'), false, 'two unauthenticated sockets per IP');
+	for (let i = 0; i < 2; i++) g.release('1.1.1.1');
 	for (let i = 0; i < 5; i++) g.fail('2.2.2.2');
 	assert.equal(g.admit('2.2.2.2'), false, 'blocked after five failures');
 	now += 16 * 60_000;
 	assert.ok(g.admit('2.2.2.2'));
+});
+
+test('a flood from many IPs fills the shared slots but not those of an IP where a doer signed in', () => {
+	const g = new RateGate();
+	g.trust('9.9.9.9');
+	for (let i = 0; i < 16; i++) for (let k = 0; k < 2; k++) assert.ok(g.admit(`10.0.${i}.1`));
+	assert.equal(g.admit('8.8.8.8'), false, 'the shared slots are full');
+	assert.ok(g.admit('9.9.9.9'), 'the known IP still gets in');
 });
 
 test('the metadata store is private and refuses a symlink', () => {

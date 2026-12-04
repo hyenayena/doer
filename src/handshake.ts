@@ -65,6 +65,7 @@ export async function handshake(ws: WsConnection, accounts: Accounts, gate: Rate
 			const [send, recv] = hs.split();
 			await accounts.completePairing(pending.name, hs.rs, pending.pairing.host);
 			gate.release(ws.remote);
+			gate.trust(ws.remote);
 			return {name: pending.name, transport: new Transport(send, recv, hs.rs), mode: 'pair', inbox, fingerprint: fingerprint(server.pub, hs.rs), host: pending.pairing.host};
 		}
 		const pins = await accounts.pins();
@@ -79,6 +80,7 @@ export async function handshake(ws: WsConnection, accounts: Accounts, gate: Rate
 		const doer = pins.get((hs.rs as Buffer).toString('hex'));
 		if (!doer) throw new Fail('unknown-doer');
 		gate.release(ws.remote);
+		gate.trust(ws.remote);
 		return {name: doer.name, transport: new Transport(send, recv, hs.rs as Buffer), mode: 'connect', inbox, host: doer.peer.host};
 	} catch (e) {
 		const f = e instanceof Fail ? e : new Fail('decrypt');

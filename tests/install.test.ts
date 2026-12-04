@@ -9,6 +9,8 @@ import path from 'node:path';
 import {after, test} from 'node:test';
 import {fetchRelease, type Fetcher} from '../src/install/fetch.js';
 import {baseFromRequest, installCommand, installScript, normalizeBase, sha256} from '../src/install/script.js';
+import {registerInstallRoutes} from '../src/install/routes.js';
+import {INSTALL_TOKEN, InstallTokens} from '../src/install/tokens.js';
 import {BinaryStore} from '../src/install/store.js';
 import {checkBinary, nativeLinuxTarget, type Target} from '../src/install/targets.js';
 
@@ -77,6 +79,8 @@ test('base URLs come only from a sane Host header', () => {
 	assert.throws(() => normalizeBase("http://x'y"));
 });
 
+const TOKEN = 'AbCdEfGhIjKlMnOpQrStUv';
+
 const sh = (command: string, env: Record<string, string>) =>
 	new Promise<{code: number; out: string}>(resolve => {
 		execFile('sh', ['-c', command], {env: {...process.env, ...env}, timeout: 30_000}, (err, stdout, stderr) => resolve({code: err ? ((err as {code?: number}).code ?? 1) : 0, out: stdout + stderr}));
@@ -94,15 +98,15 @@ test('the one line installs the right program for this system, and a changed fil
 	const base = await new Promise<string>(resolve => {
 		server = createServer((req, res) => {
 			const b = `http://${req.headers.host}`;
-			if (req.url === '/doer/install.sh') return res.end(installScript(b, store.list()));
-			if (req.url === `/doer/bin/${target}`) return res.end(tamper ? Buffer.concat([store.read(target)!, Buffer.from('evil')]) : store.read(target));
+			if (req.url === `/doer/install.sh?t=${TOKEN}`) return res.end(installScript(b, store.list(), TOKEN));
+			if (req.url === `/doer/bin/${target}?t=${TOKEN}`) return res.end(tamper ? Buffer.concat([store.read(target)!, Buffer.from('evil')]) : store.read(target));
 			res.writeHead(404).end();
 		}).listen(0, '127.0.0.1', () => resolve(`http://127.0.0.1:${(server!.address() as AddressInfo).port}`));
 	});
 	try {
 		const home = mkdtempSync(path.join(root, 'home-'));
 		const dir = path.join(home, 'bin');
-		const cmd = installCommand(base, sha256(installScript(base, store.list())));
+		const cmd = installCommand(base, TOKEN, sha256(installScript(base, store.list(), TOKEN)));
 		const env = {HOME: home, YENADOER_DIR: dir, YENADOER_INSTALL_AS_ROOT: '1'};
 		const asRoot = await sh(cmd, {HOME: home, YENADOER_DIR: dir});
 		if (process.getuid?.() === 0) assert.match(asRoot.out, /not root/, 'refuses root by default');
@@ -116,7 +120,7 @@ test('the one line installs the right program for this system, and a changed fil
 		const bad = await sh(cmd, env);
 		assert.match(bad.out, /does not match its SHA-256/);
 		assert.ok(!existsSync(path.join(dir, 'yenadoer')), 'nothing installed');
-		const wrongScript = await sh(installCommand(base, '0'.repeat(64)), env);
+		const wrongScript = await sh(installCommand(base, TOKEN, '0'.repeat(64)), env);
 		assert.match(wrongScript.out, /install failed/);
 		assert.ok(!existsSync(path.join(dir, 'yenadoer')), 'a script that does not match is never run');
 	} finally {
@@ -145,4 +149,39 @@ test('downloads are capped per IP and per hour for everyone, with a retry time',
 	const big = new DownloadLimiter(() => now);
 	assert.ok(big.admit('a', 'binary', DOWNLOAD_LIMITS.bytesPerHour - 10).ok);
 	assert.ok(!big.admit('b', 'binary', 100).ok, 'the byte cap holds');
+});
+
+test('install tokens: an hour, a few uses of each kind, nothing without one', () => {
+	let now = 0;
+	const tokens = new InstallTokens(() => now);
+	const t = tokens.issue();
+	assert.match(t, /^[A-Za-z0-9_-]{22}$/);
+	for (let i = 0; i < INSTALL_TOKEN.scripts; i++) assert.ok(tokens.use(t, 'script'));
+	assert.equal(tokens.use(t, 'script'), false, 'used up');
+	assert.ok(tokens.use(t, 'binary'), 'binaries have their own count');
+	for (const bad of [undefined, '', 'x', `${t}x`, 'AbCdEfGhIjKlMnOpQrStUv']) assert.equal(tokens.use(bad, 'binary'), false, String(bad));
+	now += INSTALL_TOKEN.ttlMs;
+	assert.equal(tokens.use(t, 'binary'), false, 'expired');
+});
+
+test('the public install routes are not there without a token', async () => {
+	const store = new BinaryStore(path.join(root, 'routes'));
+	store.add('x86_64-unknown-linux-musl', fakeProgram('x86_64-unknown-linux-musl'), {version: '0.1.0', source: 'build'});
+	const tokens = new InstallTokens();
+	const routes = new Map<string, {handle: (req: never) => unknown}>();
+	registerInstallRoutes(store, {error() {}, warn() {}, info() {}, debug() {}, child() { return this; }, addRedactor() {}} as never, tokens, undefined, r => routes.set(r.endpoint, r as never));
+	const call = async (segments: string[], query: Record<string, string>) => {
+		const [, endpoint, ...rest] = segments;
+		const route = routes.get(endpoint!)!;
+		return (await route.handle({method: 'GET', module: 'doer', endpoint, rest, query, headers: {host: 'yena.example.com', 'x-forwarded-proto': 'https'}, body: new Uint8Array(0), remote: '1.2.3.4'} as never)) as {status: number; body?: unknown};
+	};
+	assert.equal((await call(['doer', 'install.sh'], {})).status, 404);
+	assert.equal((await call(['doer', 'bin', 'x86_64-unknown-linux-musl'], {t: 'AbCdEfGhIjKlMnOpQrStUv'})).status, 404);
+	const t = tokens.issue();
+	const script = await call(['doer', 'install.sh'], {t});
+	assert.equal(script.status, 200);
+	assert.equal(script.body, installScript('https://yena.example.com', store.list(), t), 'the hash the console printed matches');
+	assert.match(String(script.body), new RegExp(`token='${t}'`));
+	assert.equal((await call(['doer', 'bin', 'x86_64-unknown-linux-musl'], {t})).status, 200);
+	assert.equal((await call(['doer', 'bin', 'nope'], {t})).status, 404, 'a wrong target spends nothing');
 });

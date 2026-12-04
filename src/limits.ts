@@ -2,7 +2,7 @@
 export const LIMITS = {
 	wsMessage: 65_535,
 	handshakeMessage: 1024,
-	helloMs: 5_000,
+	helloMs: 2_000,
 	handshakeMs: 10_000,
 	appHelloMs: 5_000,
 	activeCalls: 8,
@@ -18,12 +18,15 @@ export const LIMITS = {
 	// Seven days, the longest `yenadoer pair --ttl`, plus a minute.
 	codeAheadSecs: 7 * 24 * 3600 + 60,
 	sockets: 64,
-	unauthenticated: 16,
-	unauthenticatedPerIp: 4,
+	unauthenticated: 32,
+	unauthenticatedPerIp: 2,
 	upgradesPerIpPerMinute: 30,
 	failedHandshakesPerIp: 5,
 	failedWindowMs: 10 * 60_000,
 	blockMs: 15 * 60_000,
+	// An IP where a doer signed in lately has its own slots: a flood from other IPs cannot keep its doers out.
+	trustedMs: 30 * 24 * 3600_000,
+	trustedIps: 64,
 	doers: 32,
 	trackedIps: 10_000,
 	pingMs: 30_000,
