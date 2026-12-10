@@ -1,9 +1,12 @@
 import {createHash} from 'node:crypto';
 import type {Duplex} from 'node:stream';
 import {DOER_PATH} from '../config.js';
-import {clientAddress, type WebUpgradeRequest} from '../deps/web.js';
+import {clientAddress} from '../deps/web.js';
 import {normalizeIp, type RateGate} from './rate.js';
 import {WsConnection} from './socket.js';
+
+/** An upgrade request as the host's server hands it over. */
+export type UpgradeRequest = {method?: string; url?: string; headers: Readonly<Record<string, string | string[] | undefined>>; socket: {remoteAddress?: string}};
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
@@ -14,13 +17,13 @@ function refuse(socket: Duplex, status: number, text: string): void {
 
 export type UpgradeOutcome = {ok: true} | {ok: false; status: number};
 
-const header = (req: WebUpgradeRequest, name: string): string | undefined => {
+const header = (req: UpgradeRequest, name: string): string | undefined => {
 	const v = req.headers[name];
 	return Array.isArray(v) ? v.join(', ') : v;
 };
 
 /** The checks of an upgrade request, apart from the rate gate. */
-export function checkUpgrade(req: WebUpgradeRequest): UpgradeOutcome {
+export function checkUpgrade(req: UpgradeRequest): UpgradeOutcome {
 	if (req.method !== 'GET' || req.url !== DOER_PATH) return {ok: false, status: 404};
 	if (header(req, 'origin') !== undefined) return {ok: false, status: 403};
 	const key = header(req, 'sec-websocket-key');
@@ -33,8 +36,8 @@ export function checkUpgrade(req: WebUpgradeRequest): UpgradeOutcome {
 	return valid ? {ok: true} : {ok: false, status: 400};
 }
 
-/** The handler the web module calls for an upgrade to /doer: checks, the rate gate, then a WebSocket. */
-export function upgradeHandler(gate: RateGate, onSocket: (ws: WsConnection, ip: string) => void): (req: WebUpgradeRequest, socket: Duplex, head: Buffer) => void {
+/** The handler the host's server calls for an upgrade to /doer: checks, the rate gate, then a WebSocket. */
+export function upgradeHandler(gate: RateGate, onSocket: (ws: WsConnection, ip: string) => void): (req: UpgradeRequest, socket: Duplex, head: Buffer) => void {
 	return (req, socket, head) => {
 		const ip = normalizeIp(clientAddress(req));
 		const check = checkUpgrade(req);

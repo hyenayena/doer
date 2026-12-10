@@ -1,7 +1,7 @@
 # doer
 
 Doers on your own machines. A doer (`yenadoer`, its own repository: https://github.com/hyenayena/yenadoer) runs on a Mac, laptop or Linux box, connects out to yena, and lets yena read and write files and run sandboxed commands (listing is `bash ls`) in folders you allowed on that machine. Doers never talk to each other; yena is the hub.
-This module is the yena side: the endpoint `ws://<host>/doer` on the web module's server (port 80, Noise-encrypted; it is not behind the page sign-in), the sessions, and the `doer` command. The protocol both sides follow is `protocol/README.md` (the same files are in yenadoer); the program on the machine is described in yenadoer's README.
+This module is the yena side: the endpoint `ws://<host>/doer` on the yenapi host's web server (`host.server`, port 80, Noise-encrypted; it is not behind the page sign-in), the sessions, and the `doer` command. The protocol both sides follow is `protocol/README.md` (the same files are in yenadoer); the program on the machine is described in yenadoer's README.
 
 ## Pairing (only you, never an assistant)
 1. On the machine: `yenadoer pair ws://<yena-host>` (or `wss://…` behind a TLS proxy). It prints a `YD1-…` code, single use, valid 10 minutes or as long as `--ttl` says (up to 7 days; yena accepts an expiry at most 7 days and a minute ahead, `LIMITS.codeAheadSecs`); running `pair` again shows the same code until it is used or expires (`--new` for a fresh one).
@@ -26,7 +26,7 @@ This module is the yena side: the endpoint `ws://<host>/doer` on the web module'
 `parseTarget`, `doerRead`, `doerWrite`, `doerBash` (with `onEvent`, `signal`), `doerStatus`, `DoerError {code}`. They work in the process that runs the server (the yena app); elsewhere they throw `not-running`.
 
 ## Data and settings
-- The port is the web module's (`YENA_WEB_PORT`, default 80), published on `${YENA_WEB_BIND:-0.0.0.0}` (every interface, so doers on other machines reach it; `127.0.0.1` keeps it local).
+- The port is the host's web server's (`YENA_WEB_PORT`, default 80), published on `${YENA_WEB_BIND:-0.0.0.0}` (every interface, so doers on other machines reach it; `127.0.0.1` keeps it local).
 - The account store holds yena's server key (`doer-server`, created on first use) and per doer the `code` while pairing, then the `peer` pin (`{v, pub, host, pairedAt}`). `<data>/doers.json` (0600) holds metadata only: last seen, version, platform, arch, sandbox, folder names and flags.
 - Logs: metadata only (doer names, ops, outcomes, pattern ids); a remote address only for a refused or failed handshake.
 

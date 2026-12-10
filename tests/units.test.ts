@@ -105,7 +105,8 @@ test('the public entry stays pure: no React, Ink or node:http in its import grap
 	const visit = (file: string): void => {
 		if (seen.has(file)) return;
 		seen.add(file);
-		const text = readFileSync(file, 'utf8');
+		// Type-only imports are erased before run time (the host contract's server types name node:http).
+		const text = readFileSync(file, 'utf8').replace(/^(?:import|export) type [^;]*;/gm, '');
 		for (const m of text.matchAll(/from '([^']+)'/g)) {
 			const spec = m[1] as string;
 			assert.ok(!/^(react|ink)$|node:http|\.tsx$|\/ui\//.test(spec), `${path.basename(file)} imports ${spec}`);
