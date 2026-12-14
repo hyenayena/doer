@@ -4,7 +4,7 @@ import {createDoerCommand} from './commands.js';
 import {DOER_PATH} from './config.js';
 import {handshake} from './handshake.js';
 import {noopLog} from './log.js';
-import {admit, configure} from './registry.js';
+import {admit, closeAll, configure} from './registry.js';
 import {MetaStore} from './store.js';
 import {upgradeHandler} from './ws/http.js';
 import {registerInstallRoutes} from './install/routes.js';
@@ -28,7 +28,12 @@ const plugin: ModulePlugin = host => {
 	);
 	const binaries = new BinaryStore(host.dataDir);
 	const installTokens = new InstallTokens();
-	registerInstallRoutes(binaries, log, installTokens);
+	const unroute = registerInstallRoutes(binaries, log, installTokens);
+	// A reload (mod reload): the doers connected to this copy are let go (they connect again) and its routes leave web.
+	host.onDispose?.(() => {
+		unroute();
+		closeAll();
+	});
 	log.debug('plugin loaded');
 	return [createDoerCommand({accounts, log, binaries, installTokens})];
 };

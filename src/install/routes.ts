@@ -17,8 +17,10 @@ const tooMany = (v: Extract<Verdict, {ok: false}>): WebResponse => ({status: 429
  * with the token of a "doer install" line (?t=): without it they are not there (404). Integrity comes from the
  * hashes: the console prints the script's, and the script carries every binary's.
  */
-export function registerInstallRoutes(store: BinaryStore, log: Logger, tokens: InstallTokens, limiter: DownloadLimiter = new DownloadLimiter(), register: (route: Route) => unknown = registerRoute): void {
-	register({
+export function registerInstallRoutes(store: BinaryStore, log: Logger, tokens: InstallTokens, limiter: DownloadLimiter = new DownloadLimiter(), register: (route: Route) => unknown = registerRoute): () => void {
+	const offs: unknown[] = [];
+	const add = (route: Route): void => void offs.push(register(route));
+	add({
 		module: 'doer',
 		endpoint: 'install.sh',
 		methods: ['GET'],
@@ -37,7 +39,7 @@ export function registerInstallRoutes(store: BinaryStore, log: Logger, tokens: I
 			return {status: 200, type: 'text/x-shellscript; charset=utf-8', body: installScript(base, store.list(), token as string)};
 		},
 	});
-	register({
+	add({
 		module: 'doer',
 		endpoint: 'bin',
 		methods: ['GET'],
@@ -57,4 +59,8 @@ export function registerInstallRoutes(store: BinaryStore, log: Logger, tokens: I
 			return {status: 200, type: 'application/octet-stream', body: bytes, headers: {'Content-Disposition': 'attachment; filename="yenadoer"'}};
 		},
 	});
+	// Takes the routes out of the web module again (doer's reload).
+	return () => {
+		for (const off of offs) if (typeof off === 'function') off();
+	};
 }
