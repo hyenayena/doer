@@ -1,6 +1,7 @@
-import {createHash, randomBytes} from 'node:crypto';
-import {lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
+import {writeFileAtomicSync} from '../deps/host.js';
 import {checkBinary, isTarget, type Target} from './targets.js';
 
 export const BINARY_MAX = 64 * 1024 * 1024;
@@ -44,12 +45,7 @@ export class BinaryStore {
 		if (bytes.length > BINARY_MAX) throw new Error(`a yenadoer program is at most ${BINARY_MAX / 1024 / 1024} MiB`);
 		const bad = checkBinary(target, bytes);
 		if (bad) throw new Error(`${target}: ${bad}`);
-		mkdirSync(this.#dir, {recursive: true, mode: 0o700});
-		const write = (name: string, data: string | Buffer): void => {
-			const tmp = path.join(this.#dir, `.${name}.${randomBytes(6).toString('hex')}.tmp`);
-			writeFileSync(tmp, data, {mode: 0o600, flag: 'wx'});
-			renameSync(tmp, path.join(this.#dir, name));
-		};
+		const write = (name: string, data: string | Buffer): void => writeFileAtomicSync(path.join(this.#dir, name), data);
 		write(`yenadoer-${target}`, bytes);
 		const info: BinaryInfo = {target, sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length, version: meta.version, source: meta.source, addedAt: new Date().toISOString()};
 		write('bin.json', JSON.stringify({v: 1, binaries: [...this.list().filter(b => b.target !== target), info]}));

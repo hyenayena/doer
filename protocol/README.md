@@ -26,8 +26,8 @@ Neither side changes this folder alone.
 - Rekey: a side sends `{"t":"rekey"}` as the last message under its current send key, then applies Noise `Rekey()` to its send cipher; the receiver applies `Rekey()` to its receive cipher right after decrypting that message. Each side rekeys its send direction every 4096 messages or 10 minutes, whichever comes first.
 
 ## Fingerprint
-SHA-256(`"yenadoer fingerprint v1\0"` || yena static public || doer static public), the first 6 bytes, each an index into `words.txt`, joined by spaces.
-`words.txt` is the even column of the PGP word list (two-syllable words, `aardvark` … `zulu`), lowercase; source: Wikipedia, "PGP word list".
+SHA-256(`"yenadoer fingerprint v1\0"` || yena static public || doer static public), the first 6 bytes, each an index into yenapi's `protocol/words.txt`, joined by spaces.
+That list is the even column of the PGP word list (two-syllable words, `aardvark` … `zulu`), lowercase; source: Wikipedia, "PGP word list".
 
 ## Pairing code
 - Payload: `0x01` (version) | doer static public (32) | PSK (32) | pairing id (8) | expiry, unix seconds, u32 big-endian (4) | URL length (1) | URL (UTF-8, 1..200 bytes, normalized as below).

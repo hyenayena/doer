@@ -5,23 +5,22 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {after, before, test} from 'node:test';
 import {handshake} from '../src/handshake.js';
-import {noopLog} from '../src/log.js';
+import {noopLog, RateGate, upgradeHandler} from '../src/deps/host.js';
+import {LIMITS} from '../src/limits.js';
 import {doerBash, doerRead, doerWrite} from '../src/ops.js';
 import {admit, configure, liveSessions} from '../src/registry.js';
 import {MetaStore} from '../src/store.js';
-import {upgradeHandler} from '../src/ws/http.js';
 import {createServer} from 'node:http';
-import {RateGate} from '../src/ws/rate.js';
 import {hello} from './hello-bytes.js';
 import {accountsWith, encodeCode, FakeDoer, fakeCredentials} from './helpers.js';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'doer-server-'));
 const creds = fakeCredentials();
 const accounts = accountsWith(creds);
-const gate = new RateGate();
+const gate = new RateGate(LIMITS);
 // Stands in for the web module, which routes upgrades to /doer to this handler.
 const server = createServer((_q, r) => r.writeHead(404).end());
-server.on('upgrade', upgradeHandler(gate, ws => void handshake(ws, accounts, gate, noopLog).then(a => (a ? admit(a, ws) : undefined))));
+server.on('upgrade', upgradeHandler({path: '/doer', gate, clientAddress: req => req.socket.remoteAddress ?? '', limits: LIMITS, onSocket: ws => void handshake(ws, accounts, gate, noopLog).then(a => (a ? admit(a, ws) : undefined))}));
 let base = '';
 
 before(async () => {

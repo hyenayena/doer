@@ -72,13 +72,16 @@ async function status(deps: DoerCommandDeps, ctx: CommandContext, name: string |
 	});
 	blocks.push(table(rows, {head: ['Doer', 'State', 'Version', 'Platform', 'Folders', 'Last seen'], flex: 4}));
 	if (name !== undefined) {
+		// quiet: the fingerprint line is left out
 		const peer = await deps.accounts.peerOf(name).catch(() => undefined);
+		// quiet: the fingerprint line is left out
 		const server = await deps.accounts.serverKey().catch(() => undefined);
 		if (peer && server) {
 			blocks.push(line(span('Fingerprint ', {tone: 'muted'}), fingerprint(server.pub, Buffer.from(peer.pub, 'hex'))));
 			blocks.push(line(span('Host        ', {tone: 'muted'}), clip(peer.host, 200)));
 		}
 		if (live.has(name)) {
+			// quiet: the doer went away; its line is left out
 			const d = await doerStatus(name).catch(() => undefined);
 			if (d) blocks.push(line(span('Bash        ', {tone: 'muted'}), clip(`${String(d['bash'])}${d['bashReason'] ? ` (${String(d['bashReason'])})` : ''}`)));
 		}
@@ -152,7 +155,7 @@ export function createDoerCommand(deps: DoerCommandDeps): Command {
 				description: 'The yenadoer programs yena hands out; fetch them from a release or build this machine\'s',
 				agent: 'confirm',
 				args: [
-					{name: 'action', description: 'fetch: download a release of yenadoer from GitHub (checked against its SHA256SUMS); build: cargo build of a yenadoer checkout for this Linux'},
+					{name: 'action', description: 'fetch: download a release of yenadoer from GitHub (checked against its signed SHA256SUMS); build: cargo build of a yenadoer checkout for this Linux'},
 					{name: 'value', description: `fetch: the release, x.y.z (default ${YENADOER_VERSION}); build: the folder of the sources (default ${SOURCES_DIR})`},
 				],
 			},

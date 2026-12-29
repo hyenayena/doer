@@ -3,14 +3,14 @@ import {Accounts} from './accounts.js';
 import {createDoerCommand} from './commands.js';
 import {DOER_PATH} from './config.js';
 import {handshake} from './handshake.js';
-import {noopLog} from './log.js';
+import {noopLog, RateGate, upgradeHandler} from './deps/host.js';
+import {clientAddress} from './deps/web.js';
+import {LIMITS} from './limits.js';
 import {admit, closeAll, configure} from './registry.js';
 import {MetaStore} from './store.js';
-import {upgradeHandler} from './ws/http.js';
 import {registerInstallRoutes} from './install/routes.js';
 import {BinaryStore} from './install/store.js';
 import {InstallTokens} from './install/tokens.js';
-import {RateGate} from './ws/rate.js';
 
 const VERSION = '0.3.0';
 
@@ -19,11 +19,15 @@ const plugin: ModulePlugin = host => {
 	if (!host.server) throw new Error('doer 0.8 needs a host with its own web server (yenapi)');
 	const accounts = new Accounts(host.credentials, log);
 	configure({accounts, store: new MetaStore(host.dataDir), log, version: VERSION, events: host.events});
-	const gate = new RateGate();
+	const gate = new RateGate(LIMITS);
 	host.server.registerUpgrade(
 		DOER_PATH,
-		upgradeHandler(gate, ws => {
-			void handshake(ws, accounts, gate, log).then(auth => (auth ? admit(auth, ws) : undefined));
+		upgradeHandler({
+			path: DOER_PATH,
+			gate,
+			clientAddress: req => clientAddress(req) ?? 'unknown',
+			limits: LIMITS,
+			onSocket: ws => void handshake(ws, accounts, gate, log).then(auth => (auth ? admit(auth, ws) : undefined)),
 		}),
 	);
 	const binaries = new BinaryStore(host.dataDir);

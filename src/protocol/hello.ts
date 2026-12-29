@@ -1,3 +1,7 @@
+import {protocolName} from '../deps/host.js';
+
+export const PAIR_PROTOCOL = protocolName('XXpsk3', 'ChaChaPoly');
+export const CONNECT_PROTOCOL = protocolName('IK', 'ChaChaPoly');
 export const MAGIC = Buffer.from('YDO1', 'ascii');
 export const PROLOGUE_PREFIX = Buffer.from('yenadoer/1\n', 'ascii');
 export const MODE_PAIR = 1;

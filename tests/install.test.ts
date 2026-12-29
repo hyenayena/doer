@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {execFile} from 'node:child_process';
-import {createHash} from 'node:crypto';
+import {createHash, generateKeyPairSync, sign} from 'node:crypto';
 import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {createServer, type Server} from 'node:http';
 import type {AddressInfo} from 'node:net';
@@ -9,6 +9,7 @@ import path from 'node:path';
 import {after, test} from 'node:test';
 import {fetchRelease, type Fetcher} from '../src/install/fetch.js';
 import {baseFromRequest, installCommand, installScript, normalizeBase, sha256} from '../src/install/script.js';
+import {RELEASE_KEYS} from '../src/install/release-key.js';
 import {registerInstallRoutes} from '../src/install/routes.js';
 import {INSTALL_TOKEN, InstallTokens} from '../src/install/tokens.js';
 import {BinaryStore} from '../src/install/store.js';
@@ -52,11 +53,15 @@ test('the store keeps hashes, refuses wrong files and notices a changed file', (
 	assert.equal(info.sha256.length, 64);
 });
 
-test('a release is fetched only when every file matches its SHA256SUMS', async () => {
+test('a release is fetched only when its SHA256SUMS is signed and every file matches it', async () => {
 	const prog = fakeProgram('x86_64-unknown-linux-musl');
 	const sum = createHash('sha256').update(prog).digest('hex');
+	const {privateKey, publicKey} = generateKeyPairSync('ed25519');
+	const keys = [publicKey.export({format: 'der', type: 'spki'}).subarray(12).toString('base64')];
+	const sums = Buffer.from(`${sum}  yenadoer-v0.1.0-x86_64-unknown-linux-musl\n${'0'.repeat(64)}  yenadoer-v0.1.0-x86_64-pc-windows-msvc.exe\n`);
 	const files: Record<string, Buffer> = {
-		SHA256SUMS: Buffer.from(`${sum}  yenadoer-v0.1.0-x86_64-unknown-linux-musl\n${'0'.repeat(64)}  yenadoer-v0.1.0-x86_64-pc-windows-msvc.exe\n`),
+		SHA256SUMS: sums,
+		'SHA256SUMS.sig': Buffer.from(`${sign(null, sums, privateKey).toString('base64')}\n`),
 		'yenadoer-v0.1.0-x86_64-unknown-linux-musl': prog,
 	};
 	const fake = (overrides: Record<string, Buffer> = {}): Fetcher => async url => {
@@ -65,8 +70,13 @@ test('a release is fetched only when every file matches its SHA256SUMS', async (
 		return {ok: body !== undefined, status: body ? 200 : 404, bytes: async () => body ?? Buffer.alloc(0)};
 	};
 	const store = new BinaryStore(path.join(root, 'rel'));
-	assert.deepEqual((await fetchRelease(store, '0.1.0', fake())).map(b => b.target), ['x86_64-unknown-linux-musl']);
-	await assert.rejects(fetchRelease(new BinaryStore(path.join(root, 'rel2')), '0.1.0', fake({'yenadoer-v0.1.0-x86_64-unknown-linux-musl': fakeProgram('aarch64-unknown-linux-musl')})), /does not match SHA256SUMS/);
+	assert.deepEqual((await fetchRelease(store, '0.1.0', fake(), keys)).map(b => b.target), ['x86_64-unknown-linux-musl']);
+	await assert.rejects(fetchRelease(new BinaryStore(path.join(root, 'rel2')), '0.1.0', fake({'yenadoer-v0.1.0-x86_64-unknown-linux-musl': fakeProgram('aarch64-unknown-linux-musl')}), keys), /does not match SHA256SUMS/);
+	const refused = (get: Fetcher, trusted: readonly string[], why: RegExp) => assert.rejects(fetchRelease(new BinaryStore(path.join(root, 'rel3')), '0.1.0', get, trusted), why);
+	await refused(fake({SHA256SUMS: Buffer.concat([sums, Buffer.from('\n')])}), keys, /not signed with yena's release key/);
+	await refused(fake({'SHA256SUMS.sig': Buffer.from('junk')}), keys, /not signed with yena's release key/);
+	await refused(async url => (url.endsWith('.sig') ? {ok: false, status: 404, bytes: async () => Buffer.alloc(0)} : fake()(url)), keys, /v0\.1\.0 of yenadoer is not signed/);
+	await refused(fake(), RELEASE_KEYS, /not signed with yena's release key/);
 	await assert.rejects(fetchRelease(store, '9.9.9', async () => ({ok: false, status: 404, bytes: async () => Buffer.alloc(0)})), /no release v9.9.9/);
 	await assert.rejects(fetchRelease(store, 'latest', fake()), /x\.y\.z/);
 });

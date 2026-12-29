@@ -1,38 +1,37 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
-import {codeExpiry, normalizeUrl, parseCode} from '../src/protocol/code.js';
-import {fingerprint, words} from '../src/protocol/fingerprint.js';
+import {scanText, StreamScanner} from '../src/deps/host.js';
+import {codeExpiry, doerCodes} from '../src/protocol/code.js';
+import {fingerprint} from '../src/protocol/fingerprint.js';
 import {parseHello, prologue} from '../src/protocol/hello.js';
 import {readFromDoer} from '../src/protocol/messages.js';
-import {scanText, StreamScanner} from '../src/protocol/scan.js';
 
 const v = JSON.parse(readFileSync(new URL('../protocol/vectors.json', import.meta.url), 'utf8'));
 const hex = (s: string) => Buffer.from(s, 'hex');
 
 test('pairing codes from the Rust side parse to the same fields; bad ones are refused', () => {
 	for (const c of v.code.valid) {
-		const p = parseCode(c.code);
-		assert.equal(p.doerPub.toString('hex'), c.doerPub);
+		const p = doerCodes.parse(c.code);
+		assert.equal(p.pub.toString('hex'), c.doerPub);
 		assert.equal(p.psk.toString('hex'), c.psk);
 		assert.equal(p.id.toString('hex'), c.id);
 		assert.equal(p.expires, c.expires);
-		assert.equal(p.host, c.host);
-		assert.deepEqual(parseCode(c.code.toLowerCase().replace('yd1-', 'YD1-').replaceAll('-', ' ').replace('YD1 ', 'YD1-')), p);
+		assert.equal(p.url, c.host);
+		assert.deepEqual(doerCodes.parse(c.code.toLowerCase().replace('yd1-', 'YD1-').replaceAll('-', ' ').replace('YD1 ', 'YD1-')), p);
 	}
-	for (const c of v.code.invalid) assert.throws(() => parseCode(c.code), c.reason);
-	const p = parseCode(v.code.valid[0].code);
+	for (const c of v.code.invalid) assert.throws(() => doerCodes.parse(c.code), c.reason);
+	const p = doerCodes.parse(v.code.valid[0].code);
 	assert.equal(codeExpiry(p, p.expires - 600), 'ok');
 	assert.equal(codeExpiry(p, p.expires + 60), 'ok', 'two minutes of skew');
 	assert.equal(codeExpiry(p, p.expires + 180), 'expired');
 	assert.equal(codeExpiry(p, p.expires - 7 * 24 * 3600), 'ok', 'a code may live up to seven days');
 	assert.equal(codeExpiry(p, p.expires - 7 * 24 * 3600 - 120), 'too-far');
-	assert.equal(normalizeUrl('ws://H:80'), 'ws://h:80/doer');
-	assert.throws(() => normalizeUrl('http://h'));
+	assert.equal(doerCodes.normalizeUrl('ws://H:80'), 'ws://h:80/doer');
+	assert.throws(() => doerCodes.normalizeUrl('http://h'));
 });
 
 test('fingerprints and hellos match the Rust side', () => {
-	assert.equal(words().length, 256);
 	for (const f of v.fingerprint) assert.equal(fingerprint(hex(f.yenaPub), hex(f.doerPub)), f.words);
 	for (const h of v.hello) {
 		const parsed = parseHello(hex(h.bytes));

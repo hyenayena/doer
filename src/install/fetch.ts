@@ -1,8 +1,9 @@
 import {createHash} from 'node:crypto';
+import {RELEASE_KEYS, verifyRelease} from './release-key.js';
 import {BINARY_MAX, type BinaryInfo, type BinaryStore} from './store.js';
 import {isTarget, TARGETS} from './targets.js';
 
-/** yenadoer lives in its own repository; its releases carry the programs and their SHA256SUMS. */
+/** yenadoer lives in its own repository; its releases carry the programs, their SHA256SUMS and its signature. */
 export const YENADOER_REPO = 'https://github.com/hyenayena/yenadoer';
 export const RELEASES = `${YENADOER_REPO}/releases/download`;
 /** The yenadoer release this module speaks with (protocol v1): what "doer binaries fetch" takes by default. */
@@ -26,14 +27,18 @@ export const httpFetch: Fetcher = async url => {
 	};
 };
 
-/** Downloads a release's binaries into the store, each checked against the release's SHA256SUMS and its file header. */
-export async function fetchRelease(store: BinaryStore, version: string, get: Fetcher = httpFetch): Promise<BinaryInfo[]> {
+/** Downloads a release's binaries into the store, each checked against the release's signed SHA256SUMS and its file header. */
+export async function fetchRelease(store: BinaryStore, version: string, get: Fetcher = httpFetch, keys: readonly string[] = RELEASE_KEYS): Promise<BinaryInfo[]> {
 	if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('A version is x.y.z');
 	const tag = `v${version}`;
 	const sums = await get(`${RELEASES}/${tag}/SHA256SUMS`);
 	if (!sums.ok) throw new Error(sums.status === 404 ? `There is no release ${tag} of yenadoer yet (tag it in the doer repository; its CI builds the release)` : `SHA256SUMS: HTTP ${sums.status}`);
+	const sig = await get(`${RELEASES}/${tag}/SHA256SUMS.sig`);
+	if (!sig.ok) throw new Error(sig.status === 404 ? `The release ${tag} of yenadoer is not signed; nothing was taken` : `SHA256SUMS.sig: HTTP ${sig.status}`);
+	const list = await sums.bytes();
+	verifyRelease(list, (await sig.bytes()).toString('utf8'), keys);
 	const wanted = new Map<string, string>();
-	for (const line of (await sums.bytes()).toString('utf8').split('\n')) {
+	for (const line of list.toString('utf8').split('\n')) {
 		const m = /^([0-9a-f]{64}) [ *]yenadoer-(v\d+\.\d+\.\d+)-([a-z0-9_-]+)$/.exec(line.trim());
 		if (m && m[2] === tag && isTarget(m[3])) wanted.set(m[3] as string, m[1] as string);
 	}

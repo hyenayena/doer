@@ -8,7 +8,7 @@ This module is the yena side: the endpoint, the sessions and the `doer` command.
 |---|---|
 | Category | `connector` |
 | Commands | `doer` |
-| Skill | [SKILL.md](SKILL.md), how an assistant uses it |
+| Skill | [skills/doer/SKILL.md](skills/doer/SKILL.md), how an assistant uses it |
 | Depends on | `core`, `web` |
 | Credentials | `doer: write`, `doer-server: write`, in the account module |
 | Endpoint | `ws://<host>/doer` on the yenapi host's web server (`host.server`, port 80); Noise-encrypted, not behind the page sign-in |
@@ -69,7 +69,7 @@ It refuses root.
 
 ### What yena hands out
 
-- `doer binaries fetch [<x.y.z>]` downloads a release of yenadoer from GitHub. The default is the version this module speaks with (`YENADOER_VERSION`). Each file is checked against the release's `SHA256SUMS` and its ELF or Mach-O header.
+- `doer binaries fetch [<x.y.z>]` downloads a release of yenadoer from GitHub. The default is the version this module speaks with (`YENADOER_VERSION`). The release's `SHA256SUMS` has to be signed with yena's release key (`src/install/release-key.ts`), and each file is checked against it and its ELF or Mach-O header. An unsigned release is refused.
 - `doer binaries build [<dir>]` builds this machine's Linux target with cargo from a checkout of yenadoer (default `/workplace/yenadoer`, i.e. cloned into the projects folder). The build is static (`+crt-static` with an explicit `--target`), so it runs on any Linux of that architecture.
 - Files live in `<data>/bin` (0600) with their hashes in `bin.json`; a file changed on disk is not served.
 

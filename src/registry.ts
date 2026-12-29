@@ -2,10 +2,9 @@ import type {EventBus, Logger} from '../../../src/api.js';
 import type {Accounts} from './accounts.js';
 import {reportActivity} from './deps/core.js';
 import type {Authenticated} from './handshake.js';
-import {noopLog} from './log.js';
+import {noopLog, type WsConnection} from './deps/host.js';
 import {DoerError, DoerSession} from './session.js';
 import type {MetaStore} from './store.js';
-import type {WsConnection} from './ws/socket.js';
 
 
 type Runtime = {accounts: Accounts; store: MetaStore; log: Logger; version: string; events?: EventBus};
@@ -25,7 +24,7 @@ export const liveSessions = (): ReadonlyMap<string, DoerSession> => sessions;
 /** Closes sessions whose doer account was removed or disabled. */
 export async function recheckAccounts(): Promise<void> {
 	if (!runtime || sessions.size === 0) return;
-	const list = await runtime.accounts.doers(true).catch(() => undefined);
+	const list = await runtime.accounts.doers(true).catch(err => void runtime?.log.warn('doer accounts not rechecked; their sessions stay open', {err}));
 	if (!list) return;
 	for (const [name, s] of sessions) {
 		const a = list.find(x => x.name === name);
@@ -63,7 +62,7 @@ export async function admit(auth: Authenticated, ws: WsConnection): Promise<void
 			const d = r.data as {bash?: string; folders?: {name: string; net: boolean; confirm: boolean}[]};
 			rt.store.update(s.name, {...(typeof d.bash === 'string' && {bash: d.bash}), ...(Array.isArray(d.folders) && {folders: d.folders})});
 		})
-		.catch(() => {});
+		.catch(err => log.debug('doer status not read', {doer: s.name, err}));
 }
 
 /** The live session of a doer whose account is still enabled; otherwise a DoerError the user can act on. */
