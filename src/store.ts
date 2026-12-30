@@ -1,5 +1,6 @@
-import {lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
+import {lstatSync, readFileSync} from 'node:fs';
 import path from 'node:path';
+import {writeFileAtomicSync} from './deps/host.js';
 
 const FILE = 'doers.json';
 const MAX = 256 * 1024;
@@ -32,9 +33,6 @@ export class MetaStore {
 		if (!NAME.test(name)) return;
 		const all = this.read();
 		all[name] = {...(all[name] ?? {lastSeen: '', version: '', platform: '', arch: ''}), ...patch};
-		mkdirSync(this.#dir, {recursive: true, mode: 0o700});
-		const tmp = path.join(this.#dir, `.${FILE}.${process.pid}.tmp`);
-		writeFileSync(tmp, JSON.stringify({v: 1, doers: all}), {mode: 0o600, flag: 'w'});
-		renameSync(tmp, path.join(this.#dir, FILE));
+		writeFileAtomicSync(path.join(this.#dir, FILE), JSON.stringify({v: 1, doers: all}));
 	}
 }

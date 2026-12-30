@@ -1,13 +1,9 @@
 import type {Logger} from '../../../src/api.js';
 import type {Accounts} from './accounts.js';
+import {HandshakeState, Inbox, Transport, type RateGate, type WsConnection} from './deps/host.js';
 import {LIMITS} from './limits.js';
-import {CONNECT_PROTOCOL, HandshakeState, PAIR_PROTOCOL} from './noise/handshake-state.js';
-import {Transport} from './noise/transport.js';
 import {fingerprint} from './protocol/fingerprint.js';
-import {parseHello, prologue} from './protocol/hello.js';
-import {Inbox} from './queue.js';
-import type {RateGate} from './ws/rate.js';
-import type {WsConnection} from './ws/socket.js';
+import {CONNECT_PROTOCOL, PAIR_PROTOCOL, parseHello, prologue} from './protocol/hello.js';
 
 export type Authenticated = {name: string; transport: Transport; mode: 'pair' | 'connect'; inbox: Inbox; fingerprint?: string; host?: string};
 
@@ -61,12 +57,12 @@ export async function handshake(ws: WsConnection, accounts: Accounts, gate: Rate
 			} catch (e) {
 				throw e instanceof Fail ? e : new Fail('decrypt');
 			}
-			if (!hs.rs?.equals(pending.pairing.doerPub)) throw new Fail('key-mismatch');
+			if (!hs.rs?.equals(pending.pairing.pub)) throw new Fail('key-mismatch');
 			const [send, recv] = hs.split();
-			await accounts.completePairing(pending.name, hs.rs, pending.pairing.host);
+			await accounts.completePairing(pending.name, hs.rs, pending.pairing.url);
 			gate.release(ws.remote);
 			gate.trust(ws.remote);
-			return {name: pending.name, transport: new Transport(send, recv, hs.rs), mode: 'pair', inbox, fingerprint: fingerprint(server.pub, hs.rs), host: pending.pairing.host};
+			return {name: pending.name, transport: new Transport(send, recv, hs.rs), mode: 'pair', inbox, fingerprint: fingerprint(server.pub, hs.rs), host: pending.pairing.url};
 		}
 		const pins = await accounts.pins();
 		const hs = new HandshakeState({protocol: CONNECT_PROTOCOL, initiator: false, prologue: pro, staticKey: server.priv, onRemoteStatic: pub => pins.has(pub.toString('hex'))});

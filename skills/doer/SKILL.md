@@ -1,6 +1,7 @@
 ---
 name: doer
 description: Work on the user's own machines through yena's doers - list, read and write files and run sandboxed commands in folders the user allowed there. Use when a task needs files or commands on the user's Mac, laptop or Linux box rather than in yena's container.
+commands: doer
 ---
 
 # Using doers

@@ -1,6 +1,6 @@
 import type {Credentials, Logger} from '../../../src/api.js';
-import {generateKeyPair, publicOf} from './noise/primitives.js';
-import {codeExpiry, parseCode, type Pairing} from './protocol/code.js';
+import {generateKeyPair, publicOf, type Pairing} from './deps/host.js';
+import {codeExpiry, doerCodes} from './protocol/code.js';
 
 export const DOER_KIND = 'doer';
 export const SERVER_KIND = 'doer-server';
@@ -99,7 +99,7 @@ export class Accounts {
 			if (code === undefined) continue;
 			let p: Pairing;
 			try {
-				p = parseCode(code);
+				p = doerCodes.parse(code);
 			} catch {
 				continue;
 			}

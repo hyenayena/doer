@@ -1,11 +1,8 @@
 import {createHash} from 'node:crypto';
 import type {CredentialAccount, Credentials} from '../../../src/api.js';
 import {Accounts} from '../src/accounts.js';
-import {noopLog} from '../src/log.js';
-import {CONNECT_PROTOCOL, HandshakeState, PAIR_PROTOCOL} from '../src/noise/handshake-state.js';
-import {generateKeyPair} from '../src/noise/primitives.js';
-import {Transport} from '../src/noise/transport.js';
-import {prologue} from '../src/protocol/hello.js';
+import {generateKeyPair, HandshakeState, noopLog, Transport} from '../src/deps/host.js';
+import {CONNECT_PROTOCOL, PAIR_PROTOCOL, prologue} from '../src/protocol/hello.js';
 
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 

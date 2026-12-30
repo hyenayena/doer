@@ -1,6 +1,6 @@
 /** Limits of protocol v1 (protocol/README.md) and of the doer endpoint on yena. */
 export const LIMITS = {
-	wsMessage: 65_535,
+	message: 65_535,
 	handshakeMessage: 1024,
 	helloMs: 2_000,
 	handshakeMs: 10_000,
@@ -13,7 +13,6 @@ export const LIMITS = {
 	commandMax: 64 * 1024,
 	timeoutDefault: 120,
 	timeoutMax: 1800,
-	scanCarry: 512,
 	codeSkewSecs: 120,
 	// Seven days, the longest `yenadoer pair --ttl`, plus a minute.
 	codeAheadSecs: 7 * 24 * 3600 + 60,

@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
-import {HandshakeState} from '../src/noise/handshake-state.js';
-import {Transport} from '../src/noise/transport.js';
-import {publicOf} from '../src/noise/primitives.js';
+import {HandshakeState, publicOf, Transport} from '../src/deps/host.js';
 
 type Transcript = {
 	name: string;

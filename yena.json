@@ -1,11 +1,15 @@
 {
 	"name": "doer",
-	"version": "0.8.2",
+	"version": "0.8.4",
 	"category": "connector",
-	"skill": "SKILL.md",
+	"skills": ["skills/doer/SKILL.md"],
 	"description": "Doers on your own machines: list, read, write and sandboxed bash in folders you allow there",
+	"deviations": {
+		"folders": "protocol/ is the description of the link the doer program of its own repository follows too"
+	},
 	"runtime": "node",
 	"entry": "src/index.ts",
+	"host": "^0.11.7",
 	"credentials": {
 		"doer": "write",
 		"doer-server": "write"

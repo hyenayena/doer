@@ -2,8 +2,7 @@ import type {Logger} from '../../../src/api.js';
 import type {Authenticated} from './handshake.js';
 import {LIMITS} from './limits.js';
 import {readFromDoer, type FromDoer} from './protocol/messages.js';
-import {scanText, StreamScanner} from './protocol/scan.js';
-import type {WsConnection} from './ws/socket.js';
+import {scanText, StreamScanner, type WsConnection} from './deps/host.js';
 
 export class DoerError extends Error {
 	constructor(readonly code: string, message: string) {
@@ -123,7 +122,7 @@ export class DoerSession {
 
 	#answer(id: string, call: Pending, question: string): void {
 		const ask = call.opts.ask;
-		void (ask ? ask(question).catch(() => false) : Promise.resolve(false)).then(yes => {
+		void (ask ? ask(question).catch(err => (this.#log.warn('doer question not asked; taken as no', {doer: this.name, err}), false)) : Promise.resolve(false)).then(yes => {
 			this.#log.info('doer question answered', {doer: this.name, op: call.op, yes: yes === true});
 			if (this.#calls.get(id) === call && !this.closed) this.#send({t: 'answer', id, yes: yes === true});
 		});
