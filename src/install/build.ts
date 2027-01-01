@@ -27,7 +27,7 @@ export async function buildNative(store: BinaryStore, sourceDir: string, signal?
 			new Promise((resolve, reject) => {
 				execFile(args[0] as string, args.slice(1), {env, maxBuffer: 16 * 1024 * 1024, timeout: 30 * 60_000, ...(signal && {signal})}, (err, stdout) => {
 					if (!err) return resolve(stdout);
-					reject(new Error(err.code === 'ENOENT' ? 'cargo is not installed in this image (./yena build + ./yena rebuild)' : `${args[0]} failed: ${err.message.split('\n').slice(-3).join(' ')}`));
+					reject(new Error(err.code === 'ENOENT' ? 'cargo is not installed in this image (./yenapi build + ./yenapi rebuild)' : `${args[0]} failed: ${err.message.split('\n').slice(-3).join(' ')}`));
 				});
 			});
 		const triple = /^host: (\S+)$/m.exec(await run(['rustc', '-vV']))?.[1];
